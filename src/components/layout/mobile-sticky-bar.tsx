@@ -1,0 +1,57 @@
+'use client';
+
+import { ShoppingBag } from 'lucide-react';
+import { ContactChannelButton } from '@/components/layout/contact-actions';
+import { useOrder } from '@/context/order-context';
+
+export function MobileStickyBar() {
+  const { totalCount, openDrawer } = useOrder();
+
+  return (
+    <div
+      role="region"
+      aria-label="Quick Order and Contact Bar"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 px-2.5 py-2 shadow-[0_-4px_16px_rgba(20,83,45,0.08)] backdrop-blur-sm md:hidden"
+    >
+      <div className="mx-auto grid max-w-md grid-cols-4 gap-1.5">
+        <button
+          type="button"
+          onClick={() => openDrawer('mobile_sticky_bar')}
+          className="relative inline-flex items-center justify-center gap-1 rounded-lg bg-[#14532D] px-2 py-2 text-xs font-semibold text-white shadow-sm active:bg-[#166534]"
+        >
+          <ShoppingBag className="h-4 w-4 shrink-0" />
+          <span>অর্ডার</span>
+          {totalCount > 0 && (
+            <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#D99A00] px-1 text-[10px] font-bold text-white">
+              {totalCount}
+            </span>
+          )}
+        </button>
+
+        <ContactChannelButton
+          channel="whatsapp"
+          location="mobile_sticky_bar"
+          label="WhatsApp"
+          compact
+          className="bg-[#166534]/10 text-[#14532D] hover:bg-[#166534]/20"
+        />
+
+        <ContactChannelButton
+          channel="messenger"
+          location="mobile_sticky_bar"
+          label="Messenger"
+          compact
+          className="bg-[#F3EFE0] text-[#1F2937] hover:bg-[#E5E0CE]"
+        />
+
+        <ContactChannelButton
+          channel="call"
+          location="mobile_sticky_bar"
+          label="কল করুন"
+          compact
+          className="bg-[#D99A00]/15 text-[#14532D] hover:bg-[#D99A00]/25"
+        />
+      </div>
+    </div>
+  );
+}
