@@ -1,9 +1,4 @@
-export type ProductCategory =
-  | 'seeds-oats'
-  | 'honey-oil'
-  | 'nuts'
-  | 'rice-flour'
-  | 'combo';
+export type ProductCategory = string;
 
 export interface ProductVariant {
   id: string;
@@ -12,6 +7,12 @@ export interface ProductVariant {
   price: number | null;
   /** Optional regular price in BDT for showing discount */
   regularPrice?: number | null;
+}
+
+export interface ProductImage {
+  url: string;
+  publicId?: string;
+  alt?: string;
 }
 
 export interface Product {
@@ -25,10 +26,33 @@ export interface Product {
   highlightsBn: string[];
   badgeBn?: string;
   image?: string;
+  secondaryImage?: string;
+  cloudinaryPublicId?: string;
+  secondaryCloudinaryPublicId?: string;
+  images?: ProductImage[];
+  weightOrQuantity?: string;
+  ingredientsBn?: string;
+  storageBn?: string;
+  sku?: string;
+  stockQuantity?: number;
+  isActive?: boolean;
+  displayOrder?: number;
   freeGoldenSpoon?: boolean;
   freeDeliveryNoteBn?: string;
   isFeatured?: boolean;
   isCombo?: boolean;
   comboItemsBn?: string[];
+  comboProductIds?: string[];
   variants: ProductVariant[];
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface CategoryDoc {
+  id: string;
+  slug: string;
+  labelBn: string;
+  labelEn?: string;
+  displayOrder: number;
+  isActive: boolean;
 }

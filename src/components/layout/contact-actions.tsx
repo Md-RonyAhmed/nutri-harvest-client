@@ -41,7 +41,7 @@ export function ContactChannelButton({
       <span
         title="যোগাযোগের তথ্য কনফিগার করা হচ্ছে"
         className={cn(
-          'inline-flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#14532D]/30 bg-white/70 px-3 py-2 text-xs font-medium text-[#4B5563] cursor-not-allowed',
+          'inline-flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-border bg-card/70 px-3 py-2 text-xs font-medium text-muted-foreground cursor-not-allowed',
           compact && 'px-2 py-1.5 text-[11px]',
           className
         )}

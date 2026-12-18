@@ -1,6 +1,4 @@
-import { buildWhatsAppUrl } from '@/config/contact';
-import { siteConfig } from '@/config/site';
-import { formatUtmReference, getStoredUtmParams } from '@/lib/utm';
+import { BD_DISTRICTS } from '@/data/districts';
 import { CartItem, OrderFormInput, OrderValidationErrors } from '@/types/order';
 
 export function formatBdt(amount: number | null): string {
@@ -27,6 +25,18 @@ export function validateOrderForm(input: OrderFormInput): OrderValidationErrors 
     errors.phone = 'সঠিক ১১ ডিজিটের বাংলাদেশি মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।';
   }
 
+  if (!input.district || !BD_DISTRICTS.includes(input.district)) {
+    errors.district = 'অনুগ্রহ করে আপনার জেলা নির্বাচন করুন।';
+  }
+
+  if (!input.address.trim() || input.address.trim().length < 6) {
+    errors.address = 'অনুগ্রহ করে বিস্তারিত ডেলিভারি ঠিকানা লিখুন (বাড়ি, রোড, এলাকা)।';
+  }
+
+  if (input.email && input.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim())) {
+    errors.email = 'অনুগ্রহ করে সঠিক ইমেইল ঠিকানা দিন।';
+  }
+
   return errors;
 }
 
@@ -45,60 +55,4 @@ export function calculateCartTotals(items: CartItem[]) {
   }
 
   return { subtotal, hasUnpricedItems, totalCount };
-}
-
-export function buildOrderWhatsAppMessage(items: CartItem[], form: OrderFormInput): string {
-  const { subtotal, hasUnpricedItems } = calculateCartTotals(items);
-  const zoneLabel = form.deliveryZone === 'dhaka' ? 'ঢাকা সিটি' : 'ঢাকার বাইরে (সারাদেশ)';
-  const utmRef = formatUtmReference(getStoredUtmParams());
-
-  const lines: string[] = [
-    `*${siteConfig.brandName} — নতুন অর্ডার রিকোয়েস্ট*`,
-    `(${siteConfig.primarySlogan})`,
-    '',
-    '*অর্ডারকৃত পণ্য:*',
-  ];
-
-  items.forEach((item, index) => {
-    const linePrice =
-      item.unitPrice !== null
-        ? `= ৳${(item.unitPrice * item.quantity).toLocaleString('en-BD')}`
-        : '(মূল্য কনফার্মযোগ্য)';
-    lines.push(`${index + 1}. ${item.nameEn} (${item.variantLabel}) × ${item.quantity} ${linePrice}`);
-  });
-
-  lines.push('');
-  if (hasUnpricedItems && subtotal === 0) {
-    lines.push('*সাবটোটাল:* কনফার্মেশনের সময় নির্ধারিত হবে');
-  } else if (hasUnpricedItems) {
-    lines.push(`*আনুমানিক সাবটোটাল:* ৳${subtotal.toLocaleString('en-BD')} (+ কনফার্মযোগ্য পণ্য)`);
-  } else {
-    lines.push(`*সাবটোটাল:* ৳${subtotal.toLocaleString('en-BD')}`);
-  }
-
-  lines.push(`*ডেলিভারি এলাকা:* ${zoneLabel}`);
-  lines.push(`*জেলা:* ${form.district}`);
-  lines.push('');
-  lines.push('*ক্রেতার তথ্য:*');
-  lines.push(`নাম: ${form.customerName.trim()}`);
-  lines.push(`মোবাইল: ${normalizeBdPhone(form.phone)}`);
-  if (form.address.trim()) {
-    lines.push(`ঠিকানা: ${form.address.trim()}`);
-  }
-  if (form.note?.trim()) {
-    lines.push(`নোট: ${form.note.trim()}`);
-  }
-
-  if (utmRef) {
-    lines.push('');
-    lines.push(`Ref: ${utmRef}`);
-  }
-
-  return lines.join('\n');
-}
-
-export function createOrderWhatsAppHandoff(items: CartItem[], form: OrderFormInput) {
-  const message = buildOrderWhatsAppMessage(items, form);
-  const whatsappUrl = buildWhatsAppUrl(message);
-  return { message, whatsappUrl };
 }

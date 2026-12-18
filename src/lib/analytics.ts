@@ -9,6 +9,10 @@ declare global {
   }
 }
 
+function makeEventId(prefix: string): string {
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
 function sendGa(eventName: string, params: Record<string, unknown>) {
   if (!analyticsConfig.isGaEnabled || typeof window === 'undefined') return;
   try {
@@ -18,20 +22,45 @@ function sendGa(eventName: string, params: Record<string, unknown>) {
   }
 }
 
-function sendFbq(eventName: string, params?: Record<string, unknown>) {
-  if (!analyticsConfig.isMetaPixelEnabled || typeof window === 'undefined') return;
-  try {
-    if (typeof window.fbq === 'function') {
-      window.fbq('track', eventName, params ?? {});
+function sendFbqAndCapi(
+  eventName: 'ViewContent' | 'AddToCart' | 'InitiateCheckout' | 'Contact',
+  params?: Record<string, unknown>
+) {
+  if (typeof window === 'undefined') return;
+  const eventId = makeEventId(eventName.toLowerCase());
+
+  if (analyticsConfig.isMetaPixelEnabled) {
+    try {
+      if (typeof window.fbq === 'function') {
+        window.fbq('track', eventName, params ?? {}, { eventID: eventId });
+      }
+    } catch {
+      // Ignore pixel errors
     }
+  }
+
+  // Forward non-PII browser event to server CAPI endpoint for deduplicated tracking
+  try {
+    void fetch('/api/analytics/capi', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        eventName,
+        eventId,
+        eventSourceUrl: window.location.href,
+        customData: params ?? {},
+      }),
+      keepalive: true,
+    });
   } catch {
-    // Ignore analytics errors
+    // Ignore CAPI errors
   }
 }
 
 /**
  * Centralized tracking facade.
- * Privacy rule: Never pass PII (customer name, phone, address) or fire `Purchase` from static frontend.
+ * Privacy & COD rule: Never pass raw PII or fire `Purchase` from browser.
+ * `Purchase` is only triggered server-side when an order reaches `DELIVERED`.
  */
 export const trackEvent = {
   viewProduct(productId: string, nameEn: string, category: string, price: number | null) {
@@ -40,7 +69,7 @@ export const trackEvent = {
       value: price ?? 0,
       items: [{ item_id: productId, item_name: nameEn, item_category: category }],
     });
-    sendFbq('ViewContent', {
+    sendFbqAndCapi('ViewContent', {
       content_ids: [productId],
       content_name: nameEn,
       content_category: category,
@@ -63,7 +92,7 @@ export const trackEvent = {
         },
       ],
     });
-    sendFbq('AddToCart', {
+    sendFbqAndCapi('AddToCart', {
       content_ids: [productId],
       content_name: `${nameEn} (${variantLabel})`,
       content_type: 'product',
@@ -79,48 +108,45 @@ export const trackEvent = {
       value: subtotal,
       item_count: itemCount,
     });
-    sendFbq('InitiateCheckout', {
+    sendFbqAndCapi('InitiateCheckout', {
       num_items: itemCount,
       currency: 'BDT',
       ...(subtotal > 0 ? { value: subtotal } : {}),
     });
   },
 
-  /**
-   * Fired when customer submits the order form and is handed off to WhatsApp.
-   * Fires GA4 `generate_lead` and Meta `Lead` (NOT `Purchase`).
-   */
-  orderHandoffLead(itemCount: number, subtotal: number, deliveryZone: string) {
+  orderSubmittedLead(orderId: string, itemCount: number, subtotal: number) {
     sendGa('generate_lead', {
       currency: 'BDT',
       value: subtotal,
       item_count: itemCount,
-      delivery_zone: deliveryZone,
-      handoff_channel: 'whatsapp',
+      transaction_id: orderId,
     });
-    sendFbq('Lead', {
-      content_name: 'WhatsApp Order Request',
-      currency: 'BDT',
-      num_items: itemCount,
-      ...(subtotal > 0 ? { value: subtotal } : {}),
-    });
+    if (analyticsConfig.isMetaPixelEnabled && typeof window !== 'undefined' && window.fbq) {
+      try {
+        window.fbq(
+          'track',
+          'Lead',
+          {
+            content_name: 'COD Order Request',
+            currency: 'BDT',
+            num_items: itemCount,
+            ...(subtotal > 0 ? { value: subtotal } : {}),
+          },
+          { eventID: `lead_${orderId}` }
+        );
+      } catch {
+        // Ignore
+      }
+    }
   },
 
   contactClick(channel: 'whatsapp' | 'messenger' | 'call', location: string) {
-    sendGa('contact_click', {
-      channel,
-      location,
-    });
-    sendFbq('Contact', {
-      content_name: channel,
-      content_category: location,
-    });
+    sendGa('contact_click', { channel, location });
+    sendFbqAndCapi('Contact', { content_name: channel, content_category: location });
   },
 
   ctaClick(label: string, location: string) {
-    sendGa('cta_click', {
-      cta_label: label,
-      location,
-    });
+    sendGa('cta_click', { cta_label: label, location });
   },
 };

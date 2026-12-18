@@ -1,23 +1,25 @@
 'use client';
 
+import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ShoppingBag } from 'lucide-react';
+import { Menu, ShoppingBag, X } from 'lucide-react';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { siteConfig } from '@/config/site';
 import { useOrder } from '@/context/order-context';
 
 const NAV_LINKS = [
-  { href: '/#combos', label: 'কম্বো প্যাক' },
-  { href: '/#products', label: 'পণ্যসমূহ' },
-  { href: '/#delivery', label: 'ফ্রি ডেলিভারি' },
-  { href: '/#return-policy', label: 'রিটার্ন পলিসি' },
+  { href: '/', label: 'হোম' },
+  { href: '/products', label: 'সকল পণ্য' },
+  { href: '/products?combo=true', label: 'কম্বো প্যাক' },
+  { href: '/track-order', label: 'অর্ডার ট্র্যাক' },
   { href: '/#faq', label: 'প্রশ্নোত্তর' },
 ];
 
 export function Header() {
   const { totalCount, openDrawer } = useOrder();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur-sm">
@@ -65,16 +67,45 @@ export function Header() {
             className="relative bg-[#14532D] px-3 text-sm font-semibold text-white hover:bg-[#166534] sm:px-4 sm:text-base cursor-pointer"
           >
             <ShoppingBag className="mr-1.5 h-4 w-4" />
-            <span>অর্ডার</span>
-            <span className="hidden sm:inline">&nbsp;করুন</span>
+            <span>কার্ট</span>
             {totalCount > 0 && (
               <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#D99A00] px-1.5 text-xs font-bold text-white">
                 {totalCount}
               </span>
             )}
           </Button>
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            aria-label={mobileMenuOpen ? 'মেনু বন্ধ করুন' : 'মেনু খুলুন'}
+            aria-expanded={mobileMenuOpen}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-foreground hover:bg-secondary lg:hidden cursor-pointer"
+          >
+            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
         </div>
       </div>
+
+      {mobileMenuOpen && (
+        <nav
+          aria-label="Mobile Navigation"
+          className="border-t border-border bg-card px-4 py-3 lg:hidden"
+        >
+          <ul className="space-y-1">
+            {NAV_LINKS.map((link) => (
+              <li key={link.href}>
+                <Link
+                  href={link.href}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="block rounded-lg px-3 py-2 text-base font-medium text-foreground hover:bg-secondary"
+                >
+                  {link.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
     </header>
   );
 }

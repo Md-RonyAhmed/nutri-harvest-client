@@ -1,0 +1,516 @@
+'use client';
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import {
+  AlertCircle,
+  CheckCircle2,
+  ChevronDown,
+  MessageCircle,
+  Minus,
+  Phone,
+  Plus,
+  Search,
+  Send,
+  ShoppingBag,
+  Trash2,
+  Truck,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { buildCallHref, buildWhatsAppUrl, contactConfig } from '@/config/contact';
+import { useOrder } from '@/context/order-context';
+import { BD_DISTRICTS } from '@/data/districts';
+import { trackEvent } from '@/lib/analytics';
+import { getMediaUrl } from '@/lib/media';
+import { formatBdt, validateOrderForm } from '@/lib/order';
+import { getStoredUtmParams } from '@/lib/utm';
+import { OrderFormInput, OrderValidationErrors } from '@/types/order';
+
+export function CheckoutClient() {
+  const router = useRouter();
+  const { items, totalCount, subtotal, hasUnpricedItems, updateQuantity, removeItem, clearCart } =
+    useOrder();
+
+  const [form, setForm] = useState<OrderFormInput>({
+    customerName: '',
+    phone: '',
+    district: BD_DISTRICTS[0],
+    address: '',
+    email: '',
+    note: '',
+  });
+
+  const [districtOpen, setDistrictOpen] = useState(false);
+  const [districtSearch, setDistrictSearch] = useState('');
+  const districtRef = useRef<HTMLDivElement>(null);
+
+  const [errors, setErrors] = useState<OrderValidationErrors>({});
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const trackedCheckoutRef = useRef(false);
+
+  useEffect(() => {
+    if (totalCount > 0 && !trackedCheckoutRef.current) {
+      trackedCheckoutRef.current = true;
+      trackEvent.beginCheckout(totalCount, subtotal);
+    }
+  }, [totalCount, subtotal]);
+
+  useEffect(() => {
+    const onClickOutside = (e: MouseEvent) => {
+      if (districtRef.current && !districtRef.current.contains(e.target as Node)) {
+        setDistrictOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onClickOutside);
+    return () => document.removeEventListener('mousedown', onClickOutside);
+  }, []);
+
+  const filteredDistricts = useMemo(() => {
+    const q = districtSearch.trim().toLowerCase();
+    if (!q) return BD_DISTRICTS;
+    return BD_DISTRICTS.filter((d) => d.toLowerCase().includes(q));
+  }, [districtSearch]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submitting || items.length === 0) return;
+
+    const validationErrors = validateOrderForm(form);
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
+      return;
+    }
+
+    setErrors({});
+    setServerError(null);
+    setSubmitting(true);
+
+    try {
+      const utm = getStoredUtmParams();
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customerName: form.customerName.trim(),
+          phone: form.phone.trim(),
+          district: form.district,
+          address: form.address.trim(),
+          email: form.email?.trim() || undefined,
+          note: form.note?.trim() || undefined,
+          items: items.map((it) => ({
+            productId: it.productId,
+            variantId: it.variantId,
+            quantity: it.quantity,
+          })),
+          utm,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setServerError(data.error || 'অর্ডার জমা দিতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।');
+        setSubmitting(false);
+        return;
+      }
+
+      trackEvent.orderSubmittedLead(data.orderId, totalCount, subtotal);
+      clearCart();
+      router.push(`/order-success/${encodeURIComponent(data.orderId)}`);
+    } catch {
+      setServerError('নেটওয়ার্ক সমস্যা হয়েছে। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।');
+      setSubmitting(false);
+    }
+  };
+
+  if (items.length === 0) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-16 text-center">
+        <div className="rounded-2xl border border-dashed border-border bg-card p-10">
+          <ShoppingBag className="mx-auto h-14 w-14 text-[#65A30D]/70" />
+          <h1 className="mt-4 text-2xl font-bold text-foreground">আপনার কার্ট এখনো খালি</h1>
+          <p className="mt-2 text-base text-muted-foreground">
+            চেকআউট করার আগে অনুগ্রহ করে পছন্দের পণ্য বা কম্বো প্যাক কার্টে যোগ করুন।
+          </p>
+          <Link
+            href="/products"
+            className="mt-6 inline-flex h-11 items-center justify-center rounded-xl bg-[#14532D] px-6 text-base font-semibold text-white hover:bg-[#166534]"
+          >
+            সকল পণ্য দেখুন
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6 lg:px-8 sm:py-12">
+      <div className="mb-8">
+        <p className="text-sm font-bold uppercase tracking-wider text-[#65A30D] dark:text-[#A3E635]">
+          Checkout
+        </p>
+        <h1 className="mt-1 text-3xl font-bold text-[#14532D] dark:text-[#4ADE80]">
+          অর্ডার সম্পন্ন করুন
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground sm:text-base">
+          সঠিক ডেলিভারি তথ্য দিন। সারা বাংলাদেশে ফ্রি ডেলিভারি ও ক্যাশ অন ডেলিভারি (COD) সুবিধা।
+        </p>
+      </div>
+
+      <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
+        {/* Left: Customer Delivery Form */}
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          className="space-y-5 rounded-2xl border border-border bg-card p-5 shadow-xs sm:p-7 lg:col-span-7"
+        >
+          <h2 className="text-xl font-bold text-foreground">ডেলিভারি ও যোগাযোগের তথ্য</h2>
+
+          {serverError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-xl border border-destructive/40 bg-destructive/10 p-3.5 text-sm text-destructive"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{serverError}</span>
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <Label htmlFor="checkout-name" className="text-sm font-semibold">
+              আপনার পুরো নাম <span className="text-destructive">*</span>
+            </Label>
+            <Input
+              id="checkout-name"
+              value={form.customerName}
+              onChange={(e) => setForm({ ...form, customerName: e.target.value })}
+              placeholder="যেমন: মো. রাশেদুল ইসলাম"
+              aria-invalid={Boolean(errors.customerName)}
+              className="h-11 bg-background"
+            />
+            {errors.customerName && (
+              <p className="flex items-center gap-1 text-xs text-destructive">
+                <AlertCircle className="h-3.5 w-3.5" />
+                {errors.customerName}
+              </p>
+            )}
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="checkout-phone" className="text-sm font-semibold">
+                মোবাইল নম্বর <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="checkout-phone"
+                type="tel"
+                inputMode="tel"
+                value={form.phone}
+                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                placeholder="01XXXXXXXXX"
+                aria-invalid={Boolean(errors.phone)}
+                className="h-11 bg-background"
+              />
+              {errors.phone && (
+                <p className="flex items-center gap-1 text-xs text-destructive">
+                  <AlertCircle className="h-3.5 w-3.5" />
+                  {errors.phone}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-1.5" ref={districtRef}>
+              <Label htmlFor="checkout-district-btn" className="text-sm font-semibold">
+                জেলা (৬৪ জেলা) <span className="text-destructive">*</span>
+              </Label>
+              <div className="relative">
+                <button
+                  id="checkout-district-btn"
+                  type="button"
+                  onClick={() => setDistrictOpen((o) => !o)}
+                  aria-expanded={districtOpen}
+                  className="flex h-11 w-full items-center justify-between rounded-md border border-input bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
+                >
+                  <span className="truncate">{form.district}</span>
+                  <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+                </button>
+
+                {districtOpen && (
+                  <div className="absolute z-30 mt-1.5 w-full rounded-xl border border-border bg-popover p-2 shadow-lg">
+                    <div className="relative mb-2">
+                      <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                      <Input
+                        value={districtSearch}
+                        onChange={(e) => setDistrictSearch(e.target.value)}
+                        placeholder="জেলা খুঁজুন (যেমন: Dhaka, ঢাকা)..."
+                        className="h-9 pl-8 text-sm bg-background"
+                        autoFocus
+                      />
+                    </div>
+                    <ul className="max-h-56 overflow-y-auto space-y-0.5">
+                      {filteredDistricts.length === 0 ? (
+                        <li className="px-3 py-2 text-xs text-muted-foreground">কোনো জেলা পাওয়া যায়নি</li>
+                      ) : (
+                        filteredDistricts.map((dist) => (
+                          <li key={dist}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setForm({ ...form, district: dist });
+                                setDistrictOpen(false);
+                                setDistrictSearch('');
+                              }}
+                              className={`w-full rounded-lg px-3 py-2 text-left text-sm transition-colors cursor-pointer ${
+                                form.district === dist
+                                  ? 'bg-[#14532D] font-semibold text-white'
+                                  : 'text-foreground hover:bg-secondary'
+                              }`}
+                            >
+                              {dist}
+                            </button>
+                          </li>
+                        ))
+                      )}
+                    </ul>
+                  </div>
+                )}
+              </div>
+              {errors.district && (
+                <p className="flex items-center gap-1 text-xs text-destructive">
+                  <AlertCircle className="h-3.5 w-3.5" />
+                  {errors.district}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="checkout-address" className="text-sm font-semibold">
+              পূর্ণ ডেলিভারি ঠিকানা <span className="text-destructive">*</span>
+            </Label>
+            <Textarea
+              id="checkout-address"
+              rows={3}
+              value={form.address}
+              onChange={(e) => setForm({ ...form, address: e.target.value })}
+              placeholder="বাড়ি নম্বর, রোড, এলাকা / থানা / উপজেলা..."
+              aria-invalid={Boolean(errors.address)}
+              className="bg-background"
+            />
+            {errors.address && (
+              <p className="flex items-center gap-1 text-xs text-destructive">
+                <AlertCircle className="h-3.5 w-3.5" />
+                {errors.address}
+              </p>
+            )}
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="checkout-email" className="text-sm font-semibold">
+                ইমেইল (ঐচ্ছিক)
+              </Label>
+              <Input
+                id="checkout-email"
+                type="email"
+                value={form.email ?? ''}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                placeholder="example@email.com"
+                className="h-11 bg-background"
+              />
+              {errors.email && (
+                <p className="flex items-center gap-1 text-xs text-destructive">
+                  <AlertCircle className="h-3.5 w-3.5" />
+                  {errors.email}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="checkout-note" className="text-sm font-semibold">
+                বিশেষ নির্দেশনা (ঐচ্ছিক)
+              </Label>
+              <Input
+                id="checkout-note"
+                value={form.note ?? ''}
+                onChange={(e) => setForm({ ...form, note: e.target.value })}
+                placeholder="যেমন: বিকাল ৪টার পর কল করবেন"
+                className="h-11 bg-background"
+              />
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-[#65A30D]/35 bg-[#EEF5E6] p-4 dark:bg-[#1E2E26]">
+            <p className="flex items-center gap-2 text-sm font-bold text-[#14532D] dark:text-[#86EFAC]">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>পেমেন্ট পদ্ধতি: ক্যাশ অন ডেলিভারি (Cash on Delivery)</span>
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              পণ্য হাতে পেয়ে যাচাই করে ডেলিভারি ম্যানের কাছে মূল্য পরিশোধ করবেন।
+            </p>
+          </div>
+
+          <Button
+            type="submit"
+            disabled={submitting || hasUnpricedItems}
+            className="h-12 w-full rounded-xl bg-[#14532D] text-base font-bold text-white shadow-sm hover:bg-[#166534] cursor-pointer"
+          >
+            {submitting ? 'অর্ডার জমা হচ্ছে...' : 'অর্ডার কনফার্মেশন রিকোয়েস্ট পাঠান'}
+          </Button>
+
+          {/* Direct Order Channels: WhatsApp, Call Now, Messenger */}
+          <div className="space-y-2.5 border-t border-border pt-4">
+            <p className="text-center text-xs font-semibold text-muted-foreground">
+              অথবা সরাসরি নিচের মাধ্যমে অর্ডার করুন:
+            </p>
+            <div className="grid gap-2.5 sm:grid-cols-3">
+              {(() => {
+                const lines = [
+                  '*NutriHarvest — নতুন অর্ডার*',
+                  ...items.map(
+                    (it, idx) =>
+                      `${idx + 1}. ${it.nameBn} (${it.variantLabel}) × ${it.quantity} = ${formatBdt(
+                        it.unitPrice !== null ? it.unitPrice * it.quantity : null
+                      )}`
+                  ),
+                  `মোট: ${formatBdt(subtotal)} (সারা দেশে ফ্রি ডেলিভারি)`,
+                  form.customerName.trim() ? `নাম: ${form.customerName.trim()}` : '',
+                  form.phone.trim() ? `মোবাইল: ${form.phone.trim()}` : '',
+                  form.district ? `জেলা: ${form.district}` : '',
+                  form.address.trim() ? `ঠিকানা: ${form.address.trim()}` : '',
+                ].filter(Boolean);
+                const waHref = buildWhatsAppUrl(lines.join('\n'));
+                const callHref = buildCallHref();
+
+                return (
+                  <>
+                    {waHref && (
+                      <a
+                        href={waHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => trackEvent.contactClick('whatsapp', 'checkout_page')}
+                        className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[#166534]/30 bg-[#166534]/10 px-3 text-sm font-semibold text-[#14532D] hover:bg-[#166534]/20 dark:text-[#4ADE80]"
+                      >
+                        <MessageCircle className="h-4 w-4 shrink-0" />
+                        <span>WhatsApp অর্ডার</span>
+                      </a>
+                    )}
+                    {callHref && (
+                      <a
+                        href={callHref}
+                        onClick={() => trackEvent.contactClick('call', 'checkout_page')}
+                        className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[#D99A00]/40 bg-[#D99A00]/15 px-3 text-sm font-semibold text-[#9A6B00] hover:bg-[#D99A00]/25 dark:text-[#FBBF24]"
+                      >
+                        <Phone className="h-4 w-4 shrink-0" />
+                        <span>কল করুন</span>
+                      </a>
+                    )}
+                    {contactConfig.hasMessenger && (
+                      <a
+                        href={contactConfig.messengerUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => trackEvent.contactClick('messenger', 'checkout_page')}
+                        className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-border bg-background px-3 text-sm font-semibold text-foreground hover:bg-secondary"
+                      >
+                        <Send className="h-4 w-4 shrink-0" />
+                        <span>Messenger</span>
+                      </a>
+                    )}
+                  </>
+                );
+              })()}
+            </div>
+          </div>
+        </form>
+
+        {/* Right: Order Summary */}
+        <aside className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-xs sm:p-6 lg:col-span-5">
+          <h2 className="text-xl font-bold text-foreground">অর্ডার সামারি ({totalCount}টি পণ্য)</h2>
+
+          <div className="divide-y divide-border">
+            {items.map((item) => (
+              <div
+                key={`${item.productId}-${item.variantId}`}
+                className="flex items-start justify-between gap-3 py-3.5"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-border bg-background p-1">
+                    <Image
+                      src={getMediaUrl(item.image)}
+                      alt={item.nameBn}
+                      fill
+                      sizes="56px"
+                      className="object-contain"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-foreground">{item.nameBn}</p>
+                    <p className="text-xs text-muted-foreground">{item.variantLabel}</p>
+                    <div className="mt-1.5 inline-flex items-center rounded-lg border border-border bg-background">
+                      <button
+                        type="button"
+                        aria-label="পরিমাণ কমান"
+                        onClick={() => updateQuantity(item.productId, item.variantId, -1)}
+                        className="inline-flex h-7 w-7 items-center justify-center text-foreground hover:bg-secondary cursor-pointer"
+                      >
+                        <Minus className="h-3 w-3" />
+                      </button>
+                      <span className="min-w-7 text-center text-xs font-semibold">{item.quantity}</span>
+                      <button
+                        type="button"
+                        aria-label="পরিমাণ বাড়ান"
+                        onClick={() => updateQuantity(item.productId, item.variantId, 1)}
+                        className="inline-flex h-7 w-7 items-center justify-center text-foreground hover:bg-secondary cursor-pointer"
+                      >
+                        <Plus className="h-3 w-3" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-col items-end gap-1.5">
+                  <span className="text-sm font-bold text-foreground">
+                    {item.unitPrice !== null ? formatBdt(item.unitPrice * item.quantity) : 'কনফার্মযোগ্য'}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="পণ্য মুছুন"
+                    onClick={() => removeItem(item.productId, item.variantId)}
+                    className="text-xs text-destructive hover:underline cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="space-y-2 border-t border-border pt-4 text-sm">
+            <div className="flex items-center justify-between text-muted-foreground">
+              <span>সাবটোটাল</span>
+              <span className="font-semibold text-foreground">{formatBdt(subtotal)}</span>
+            </div>
+            <div className="flex items-center justify-between text-[#166534] dark:text-[#86EFAC]">
+              <span className="flex items-center gap-1.5 font-medium">
+                <Truck className="h-4 w-4" />
+                <span>সারা বাংলাদেশে ফ্রি ডেলিভারি</span>
+              </span>
+              <span className="font-bold">ফ্রি (৳০)</span>
+            </div>
+            <div className="flex items-center justify-between border-t border-border pt-3 text-lg font-bold text-foreground">
+              <span>সর্বমোট পরিশোধযোগ্য</span>
+              <span className="text-2xl text-[#14532D] dark:text-[#4ADE80]">{formatBdt(subtotal)}</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

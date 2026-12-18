@@ -1,138 +1,148 @@
 'use client';
 
+import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Gift, PackagePlus } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { ArrowRight, Check, PackagePlus, ShoppingBag } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { useOrder } from '@/context/order-context';
-import { COMBO_PRODUCTS } from '@/data/products';
 import { getMediaUrl } from '@/lib/media';
 import { formatBdt } from '@/lib/order';
+import { Product } from '@/types/product';
 
-export function ComboPacksSection() {
-  const { addItem, openDrawer } = useOrder();
+export function ComboPacksSection({ combos }: { combos: Product[] }) {
+  const { addItem } = useOrder();
+  const router = useRouter();
+  const [addedId, setAddedId] = useState<string | null>(null);
 
-  const handleOrderCombo = (comboId: string) => {
-    const combo = COMBO_PRODUCTS.find((c) => c.id === comboId);
-    if (!combo) return;
+  if (combos.length === 0) return null;
+
+  const handleAddCombo = (combo: Product) => {
     addItem(combo, combo.variants[0], 1);
-    openDrawer('combo_pack_card');
+    setAddedId(combo.id);
+    setTimeout(() => setAddedId(null), 1500);
+  };
+
+  const handleBuyNow = (combo: Product) => {
+    addItem(combo, combo.variants[0], 1);
+    router.push('/checkout');
   };
 
   return (
     <section
       id="combos"
-      className="scroll-mt-20 border-b border-border bg-card py-12 sm:py-16"
+      className="scroll-mt-20 border-b border-border bg-card py-10 sm:py-16"
     >
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
-        <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-2xl">
-            <p className="text-sm font-bold uppercase tracking-wider text-[#D99A00]">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#D99A00] sm:text-sm">
               Nutrition &amp; Combo Packs
             </p>
-            <h2 className="mt-1 text-3xl font-bold text-[#14532D] dark:text-[#4ADE80] sm:text-4xl">
+            <h2 className="mt-1 text-2xl font-bold text-[#14532D] dark:text-[#4ADE80] sm:text-4xl">
               সেরা নিউট্রিশন ও ফ্যামিলি কম্বো প্যাক
             </h2>
-            <p className="mt-2 text-base text-muted-foreground">
-              নির্ধারিত কম্বোর সাথে পাচ্ছেন গোল্ডেন চামচ ফ্রি এবং সীমিত সময়ের জন্য সারাদেশে ফ্রি ডেলিভারি (শর্ত প্রযোজ্য)।
+            <p className="mt-1.5 text-sm text-muted-foreground sm:text-base">
+              সারা বাংলাদেশে ফ্রি ডেলিভারি ও আকর্ষণীয় কম্বো অফার।
             </p>
           </div>
 
-          <div className="flex items-center gap-3 rounded-2xl border border-[#D99A00]/35 bg-[#FBF8EE] p-3 dark:bg-[#1E2418]">
-            <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-border bg-card">
-              <Image
-                src={getMediaUrl('/images/products/golden-spoon.jpg')}
-                alt="Free Golden Spoon Gift"
-                fill
-                sizes="48px"
-                className="object-cover"
-              />
-            </div>
-            <div>
-              <p className="flex items-center gap-1.5 text-sm font-bold text-[#14532D] dark:text-foreground">
-                <Gift className="h-4 w-4 text-[#D99A00]" />
-                <span>ফ্রি গোল্ডেন চামচ উপহার</span>
-              </p>
-              <p className="text-xs text-muted-foreground">নির্ধারিত কম্বো ও চিয়া সিডসের সাথে</p>
-            </div>
-          </div>
+          <Link
+            href="/products?combo=true"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#14532D] hover:underline dark:text-[#4ADE80]"
+          >
+            <span>সব কম্বো দেখুন</span>
+            <ArrowRight className="h-4 w-4" />
+          </Link>
         </div>
 
-        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
-          {COMBO_PRODUCTS.map((combo) => {
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {combos.map((combo) => {
             const variant = combo.variants[0];
             const savings =
-              variant.regularPrice && variant.price
+              variant?.regularPrice && variant?.price
                 ? variant.regularPrice - variant.price
                 : null;
+            const isJustAdded = addedId === combo.id;
 
             return (
               <Card
                 key={combo.id}
-                className="flex flex-col justify-between overflow-hidden rounded-2xl border border-border bg-card shadow-xs transition-shadow hover:shadow-md"
+                className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-border bg-background shadow-xs transition-all hover:border-[#65A30D]/50 hover:shadow-md"
               >
-                {combo.image && (
-                  <Link
-                    href={`/products/${combo.slug}`}
-                    className="relative block aspect-[4/3] w-full overflow-hidden border-b border-border bg-background p-2"
-                  >
-                    <Image
-                      src={getMediaUrl(combo.image)}
-                      alt={combo.nameBn}
-                      fill
-                      sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 25vw"
-                      className="object-contain p-1"
-                    />
-                    {combo.badgeBn && (
-                      <Badge className="absolute top-3 right-3 rounded-full bg-[#D99A00] px-3 py-1 text-xs font-bold text-white">
-                        {combo.badgeBn}
-                      </Badge>
-                    )}
-                    {savings && savings > 0 && (
-                      <Badge className="absolute top-3 left-3 rounded-full bg-[#14532D] px-3 py-1 text-xs font-bold text-white">
-                        সাশ্রয় ৳{savings.toLocaleString('en-BD')}
-                      </Badge>
-                    )}
-                  </Link>
-                )}
+                <Link
+                  href={`/products/${combo.slug}`}
+                  className="relative block aspect-square w-full overflow-hidden border-b border-border bg-muted/20"
+                >
+                  <Image
+                    src={getMediaUrl(combo.image)}
+                    alt={combo.nameBn}
+                    fill
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 20vw"
+                    className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                  />
+                  {savings && savings > 0 ? (
+                    <Badge className="absolute top-2.5 left-2.5 rounded-full bg-[#14532D] px-2.5 py-0.5 text-[11px] font-bold text-white shadow-xs">
+                      সাশ্রয় ৳{savings.toLocaleString('en-BD')}
+                    </Badge>
+                  ) : combo.badgeBn ? (
+                    <Badge className="absolute top-2.5 left-2.5 rounded-full bg-[#D99A00] px-2.5 py-0.5 text-[11px] font-bold text-white shadow-xs">
+                      {combo.badgeBn}
+                    </Badge>
+                  ) : null}
+                </Link>
 
-                <CardContent className="space-y-2.5 pt-4 pb-3">
-                  <Link href={`/products/${combo.slug}`} className="hover:underline">
-                    <h3 className="text-lg font-bold text-[#14532D] dark:text-foreground leading-snug">
+                <CardContent className="flex-1 space-y-2 p-4 pb-3">
+                  <Link href={`/products/${combo.slug}`} className="block hover:underline">
+                    <h3 className="line-clamp-2 text-base font-bold leading-snug text-foreground">
                       {combo.nameBn}
                     </h3>
                   </Link>
-                  <p className="text-sm text-muted-foreground line-clamp-2">{combo.shortDescBn}</p>
 
-                  <div className="flex items-baseline gap-2.5 pt-1">
-                    <span className="text-2xl font-bold text-[#14532D] dark:text-[#4ADE80]">
-                      {formatBdt(variant.price)}
-                    </span>
-                    {variant.regularPrice && (
-                      <span className="text-sm text-muted-foreground line-through">
-                        {formatBdt(variant.regularPrice)}
+                  {variant && (
+                    <div className="flex items-baseline gap-2 pt-0.5">
+                      <span className="text-xl font-bold text-[#14532D] dark:text-[#4ADE80]">
+                        {formatBdt(variant.price)}
                       </span>
-                    )}
-                  </div>
+                      {variant.regularPrice && (
+                        <span className="text-xs text-muted-foreground line-through">
+                          {formatBdt(variant.regularPrice)}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </CardContent>
 
-                <CardFooter className="grid grid-cols-2 gap-2 pt-0">
+                <CardFooter className="grid grid-cols-2 gap-2 p-4 pt-0">
                   <Button
                     type="button"
-                    onClick={() => handleOrderCombo(combo.id)}
-                    className="h-10 rounded-xl bg-[#14532D] text-sm font-semibold text-white hover:bg-[#166534] cursor-pointer"
+                    variant="outline"
+                    onClick={() => handleAddCombo(combo)}
+                    className="h-9 rounded-xl text-xs font-semibold cursor-pointer"
                   >
-                    <PackagePlus className="mr-1.5 h-4 w-4" />
-                    <span>অর্ডার</span>
+                    {isJustAdded ? (
+                      <>
+                        <Check className="mr-1 h-3.5 w-3.5 text-[#65A30D]" />
+                        <span>যোগ হয়েছে</span>
+                      </>
+                    ) : (
+                      <>
+                        <ShoppingBag className="mr-1 h-3.5 w-3.5" />
+                        <span>কার্টে যোগ</span>
+                      </>
+                    )}
                   </Button>
-                  <Link
-                    href={`/products/${combo.slug}`}
-                    className="inline-flex h-10 items-center justify-center rounded-xl border border-border bg-background px-3 text-sm font-semibold text-[#14532D] transition-colors hover:bg-secondary dark:text-foreground"
+                  <Button
+                    type="button"
+                    onClick={() => handleBuyNow(combo)}
+                    className="h-9 rounded-xl bg-[#14532D] text-xs font-semibold text-white hover:bg-[#166534] cursor-pointer"
                   >
-                    বিস্তারিত
-                  </Link>
+                    <PackagePlus className="mr-1 h-3.5 w-3.5" />
+                    <span>অর্ডার করুন</span>
+                  </Button>
                 </CardFooter>
               </Card>
             );

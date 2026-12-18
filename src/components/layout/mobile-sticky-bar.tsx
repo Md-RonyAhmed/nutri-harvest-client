@@ -17,10 +17,10 @@ export function MobileStickyBar() {
         <button
           type="button"
           onClick={() => openDrawer('mobile_sticky_bar')}
-          className="relative inline-flex items-center justify-center gap-1 rounded-lg bg-[#14532D] px-2 py-2 text-xs font-semibold text-white shadow-sm active:bg-[#166534]"
+          className="relative inline-flex items-center justify-center gap-1 rounded-lg bg-[#14532D] px-2 py-2 text-xs font-semibold text-white shadow-sm active:bg-[#166534] cursor-pointer"
         >
           <ShoppingBag className="h-4 w-4 shrink-0" />
-          <span>অর্ডার</span>
+          <span>কার্ট</span>
           {totalCount > 0 && (
             <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#D99A00] px-1 text-[10px] font-bold text-white">
               {totalCount}
@@ -33,7 +33,7 @@ export function MobileStickyBar() {
           location="mobile_sticky_bar"
           label="WhatsApp"
           compact
-          className="bg-[#166534]/10 text-[#14532D] hover:bg-[#166534]/20"
+          className="bg-[#166534]/15 text-[#14532D] hover:bg-[#166534]/25 dark:bg-[#22C55E]/15 dark:text-[#4ADE80]"
         />
 
         <ContactChannelButton
@@ -41,7 +41,7 @@ export function MobileStickyBar() {
           location="mobile_sticky_bar"
           label="Messenger"
           compact
-          className="bg-[#F3EFE0] text-[#1F2937] hover:bg-[#E5E0CE]"
+          className="bg-secondary text-foreground hover:bg-secondary/80"
         />
 
         <ContactChannelButton
@@ -49,7 +49,7 @@ export function MobileStickyBar() {
           location="mobile_sticky_bar"
           label="কল করুন"
           compact
-          className="bg-[#D99A00]/15 text-[#14532D] hover:bg-[#D99A00]/25"
+          className="bg-[#D99A00]/20 text-[#9A6B00] hover:bg-[#D99A00]/30 dark:text-[#FBBF24]"
         />
       </div>
     </div>

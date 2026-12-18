@@ -130,11 +130,12 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
             {
               productId: product.id,
               variantId: variant.id,
+              slug: product.slug,
               nameBn: product.nameBn,
               nameEn: product.nameEn,
               variantLabel: variant.label,
               unitPrice: variant.price,
-              quantity,
+              quantity: Math.max(1, Math.min(50, quantity)),
               image: product.image,
             },
           ];

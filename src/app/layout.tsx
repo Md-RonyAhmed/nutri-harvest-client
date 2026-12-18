@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Geist_Mono, Hind_Siliguri, Plus_Jakarta_Sans } from 'next/font/google';
 import { TrackingScripts } from '@/components/analytics/tracking-scripts';
+import { StorefrontRealtimeSync } from '@/components/realtime/storefront-realtime-sync';
 import { siteConfig } from '@/config/site';
 import { OrderProvider } from '@/context/order-context';
 import './globals.css';
@@ -40,6 +41,13 @@ export const metadata: Metadata = {
     'Mustard Oil',
     'Healthy Food Bangladesh',
   ],
+  icons: {
+    icon: '/images/nutriharvest-logo.jpg',
+    apple: '/images/nutriharvest-logo.jpg',
+  },
+  alternates: {
+    canonical: siteConfig.siteUrl,
+  },
   openGraph: {
     type: 'website',
     locale: 'bn_BD',
@@ -88,7 +96,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{if(localStorage.getItem('nutriharvest_theme')==='dark'){document.documentElement.classList.add('dark');}}catch(e){}`,
+            __html: `try{var t=localStorage.getItem('nutriharvest_theme');var d=t==='dark'||((!t||t==='system')&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d){document.documentElement.classList.add('dark');}}catch(e){}`,
           }}
         />
       </head>
@@ -98,6 +106,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
         <TrackingScripts />
+        <StorefrontRealtimeSync />
         <OrderProvider>{children}</OrderProvider>
       </body>
     </html>

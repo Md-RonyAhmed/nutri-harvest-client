@@ -28,7 +28,7 @@ export function ReviewsSection() {
               location="reviews_feedback"
               label="আপনার মতামত শেয়ার করুন"
               compact
-              className="border border-[#14532D]/20 bg-[#FAF8EF] text-[#14532D] hover:bg-[#E5E0CE]/50"
+              className="border border-border bg-background text-[#14532D] hover:bg-secondary dark:text-[#4ADE80]"
             />
           </div>
         </div>

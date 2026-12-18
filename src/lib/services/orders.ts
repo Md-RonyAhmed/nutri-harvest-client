@@ -1,0 +1,359 @@
+import crypto from 'node:crypto';
+import { BD_DISTRICTS } from '@/data/districts';
+import { getDb, isDatabaseConfigured } from '@/lib/db';
+import { sendMetaCapiEvent } from '@/lib/meta-capi';
+import { normalizeBdPhone } from '@/lib/order';
+import { seedCatalogIfEmpty } from '@/lib/services/products';
+import {
+  OrderDoc,
+  OrderHistoryEntry,
+  OrderItemSnapshot,
+  OrderStatus,
+  VerificationStatus,
+} from '@/types/order';
+import { Product } from '@/types/product';
+
+export interface CreateOrderRequestInput {
+  customerName: string;
+  phone: string;
+  district: string;
+  address: string;
+  email?: string;
+  note?: string;
+  items: { productId: string; variantId: string; quantity: number }[];
+  utm?: Record<string, string>;
+  clientIp?: string;
+  userAgent?: string;
+  eventSourceUrl?: string;
+}
+
+function generateOrderId(): string {
+  const now = new Date();
+  const datePart = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(
+    now.getDate()
+  ).padStart(2, '0')}`;
+  const randomPart = crypto.randomBytes(2).toString('hex').toUpperCase();
+  return `NH-${datePart}-${randomPart}`;
+}
+
+export async function createOrderInDb(input: CreateOrderRequestInput): Promise<{
+  order: OrderDoc;
+  duplicate?: boolean;
+}> {
+  if (!isDatabaseConfigured()) {
+    throw new Error('DB_NOT_CONFIGURED');
+  }
+
+  const customerName = input.customerName.trim();
+  const phone = normalizeBdPhone(input.phone);
+  const district = input.district.trim();
+  const address = input.address.trim();
+  const email = input.email?.trim() || undefined;
+  const note = input.note?.trim() || undefined;
+
+  if (customerName.length < 2 || customerName.length > 120) {
+    throw new Error('VALIDATION:অনুগ্রহ করে আপনার সঠিক পুরো নাম লিখুন।');
+  }
+  if (!/^01[3-9]\d{8}$/.test(phone)) {
+    throw new Error('VALIDATION:সঠিক ১১ ডিজিটের বাংলাদেশি মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।');
+  }
+  if (!BD_DISTRICTS.includes(district)) {
+    throw new Error('VALIDATION:অনুগ্রহ করে তালিকা থেকে একটি সঠিক জেলা নির্বাচন করুন।');
+  }
+  if (address.length < 6 || address.length > 400) {
+    throw new Error('VALIDATION:অনুগ্রহ করে পূর্ণ ডেলিভারি ঠিকানা লিখুন।');
+  }
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new Error('VALIDATION:অনুগ্রহ করে সঠিক ইমেইল ঠিকানা লিখুন।');
+  }
+  if (!Array.isArray(input.items) || input.items.length === 0) {
+    throw new Error('VALIDATION:আপনার কার্ট খালি। অর্ডার করার আগে পণ্য যোগ করুন।');
+  }
+
+  await seedCatalogIfEmpty();
+  const db = await getDb();
+  const productsCol = db.collection<Product>('products');
+  const ordersCol = db.collection<OrderDoc>('orders');
+
+  // Resolve items authoritatively from DB
+  const itemSnapshots: OrderItemSnapshot[] = [];
+  let subtotal = 0;
+
+  for (const reqItem of input.items) {
+    const qty = Math.floor(Number(reqItem.quantity));
+    if (!Number.isFinite(qty) || qty < 1 || qty > 50) {
+      throw new Error('VALIDATION:পণ্যের পরিমাণ ১ থেকে ৫০-এর মধ্যে হতে হবে।');
+    }
+
+    const product = await productsCol.findOne({ id: reqItem.productId, isActive: { $ne: false } });
+    if (!product) {
+      throw new Error('VALIDATION:দুঃখিত, নির্বাচিত একটি পণ্য বর্তমানে পাওয়া যাচ্ছে না।');
+    }
+
+    const variant = product.variants.find((v) => v.id === reqItem.variantId);
+    if (!variant || variant.price === null || variant.price <= 0) {
+      throw new Error(`VALIDATION:"${product.nameBn}"-এর নির্ধারিত ভ্যারিয়েন্টটি বর্তমানে অর্ডারের জন্য উপলব্ধ নয়।`);
+    }
+
+    const currentStock = product.stockQuantity ?? 50;
+    if (currentStock < qty) {
+      throw new Error(`VALIDATION:দুঃখিত, "${product.nameBn}" পর্যাপ্ত স্টকে নেই।`);
+    }
+
+    const lineTotal = variant.price * qty;
+    subtotal += lineTotal;
+
+    itemSnapshots.push({
+      productId: product.id,
+      variantId: variant.id,
+      slug: product.slug,
+      nameBn: product.nameBn,
+      nameEn: product.nameEn,
+      variantLabel: variant.label,
+      unitPrice: variant.price,
+      quantity: qty,
+      lineTotal,
+      image: product.image,
+    });
+  }
+
+  // Prevent duplicate submission within 2 minutes with same phone & totalAmount
+  const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+  const recentDuplicate = await ordersCol.findOne({
+    phone,
+    totalAmount: subtotal,
+    createdAt: { $gte: twoMinutesAgo },
+  });
+  if (recentDuplicate) {
+    const copy = { ...recentDuplicate } as unknown as Record<string, unknown>;
+    delete copy._id;
+    return { order: copy as unknown as OrderDoc, duplicate: true };
+  }
+
+  // Basic fraud-risk scoring (admin aid only; never auto-cancels)
+  const riskReasons: string[] = [];
+  let riskScore = 0;
+
+  const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const recentOrdersByPhone = await ordersCol
+    .find({ phone, createdAt: { $gte: oneDayAgo } })
+    .toArray();
+
+  if (recentOrdersByPhone.length >= 2) {
+    riskScore += 35;
+    riskReasons.push(`গত ২৪ ঘণ্টায় একই নম্বর থেকে ${recentOrdersByPhone.length}টি অর্ডার`);
+  }
+
+  const cancelledCount = await ordersCol.countDocuments({
+    phone,
+    orderStatus: { $in: ['CANCELLED', 'RETURNED'] },
+  });
+  if (cancelledCount >= 1) {
+    riskScore += 30;
+    riskReasons.push(`পূর্বে ${cancelledCount}টি বাতিল/রিটার্ন অর্ডার রয়েছে`);
+  }
+
+  const totalQty = itemSnapshots.reduce((acc, it) => acc + it.quantity, 0);
+  if (totalQty >= 10 || subtotal >= 10000) {
+    riskScore += 20;
+    riskReasons.push('বড় পরিমাণের অর্ডার (যাচাই প্রয়োজন)');
+  }
+
+  // Atomic stock decrement
+  for (const snap of itemSnapshots) {
+    const res = await productsCol.updateOne(
+      { id: snap.productId, stockQuantity: { $gte: snap.quantity } },
+      { $inc: { stockQuantity: -snap.quantity }, $set: { updatedAt: new Date().toISOString() } }
+    );
+    if (res.matchedCount === 0) {
+      throw new Error(`VALIDATION:দুঃখিত, "${snap.nameBn}" স্টক শেষ হয়ে গেছে।`);
+    }
+  }
+
+  const now = new Date().toISOString();
+  const orderId = generateOrderId();
+
+  const orderDoc: OrderDoc = {
+    orderId,
+    customerName,
+    phone,
+    district,
+    address,
+    ...(email ? { email } : {}),
+    ...(note ? { note } : {}),
+    items: itemSnapshots,
+    subtotal,
+    deliveryCharge: 0, // Always FREE nationwide for now
+    totalAmount: subtotal,
+    paymentMethod: 'COD',
+    orderStatus: 'PENDING',
+    verificationStatus: 'NOT_CONTACTED',
+    riskScore,
+    riskReasons,
+    capiPurchaseSent: false,
+    ...(input.utm && Object.keys(input.utm).length > 0 ? { utm: input.utm } : {}),
+    history: [
+      {
+        timestamp: now,
+        actor: 'customer',
+        action: 'ORDER_CREATED',
+        orderStatus: 'PENDING',
+        verificationStatus: 'NOT_CONTACTED',
+        note: 'Customer submitted Cash on Delivery order request.',
+      },
+    ],
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  await ordersCol.insertOne(orderDoc);
+
+  // Fire server-side Lead event (NOT Purchase, because COD order is PENDING)
+  void sendMetaCapiEvent({
+    eventName: 'Lead',
+    eventId: `lead_${orderId}`,
+    eventSourceUrl: input.eventSourceUrl,
+    userData: {
+      phone,
+      email,
+      clientIpAddress: input.clientIp,
+      clientUserAgent: input.userAgent,
+    },
+    customData: {
+      currency: 'BDT',
+      value: subtotal,
+      num_items: totalQty,
+      content_ids: itemSnapshots.map((i) => i.productId),
+    },
+  });
+
+  return { order: orderDoc };
+}
+
+export async function getOrderForSuccessPage(orderId: string): Promise<OrderDoc | null> {
+  if (!isDatabaseConfigured()) return null;
+  const db = await getDb();
+  const doc = await db.collection<OrderDoc>('orders').findOne({ orderId });
+  if (!doc) return null;
+  const copy = { ...doc } as unknown as Record<string, unknown>;
+  delete copy._id;
+  return copy as unknown as OrderDoc;
+}
+
+export async function trackOrderByIdAndPhone(
+  orderId: string,
+  phone: string
+): Promise<OrderDoc | null> {
+  if (!isDatabaseConfigured()) {
+    throw new Error('DB_NOT_CONFIGURED');
+  }
+  const normalizedId = orderId.trim().toUpperCase();
+  const normalizedPhone = normalizeBdPhone(phone);
+  if (!normalizedId || !/^01[3-9]\d{8}$/.test(normalizedPhone)) {
+    return null;
+  }
+
+  const db = await getDb();
+  const doc = await db.collection<OrderDoc>('orders').findOne({
+    orderId: normalizedId,
+    phone: normalizedPhone,
+  });
+
+  if (!doc) return null;
+  const copy = { ...doc } as unknown as Record<string, unknown>;
+  delete copy._id;
+  return copy as unknown as OrderDoc;
+}
+
+export async function updateOrderAdmin(params: {
+  orderId: string;
+  adminEmail: string;
+  orderStatus?: OrderStatus;
+  verificationStatus?: VerificationStatus;
+  internalNotes?: string;
+}): Promise<OrderDoc | null> {
+  if (!isDatabaseConfigured()) {
+    throw new Error('DB_NOT_CONFIGURED');
+  }
+
+  const db = await getDb();
+  const ordersCol = db.collection<OrderDoc>('orders');
+  const existing = await ordersCol.findOne({ orderId: params.orderId });
+  if (!existing) return null;
+
+  const now = new Date().toISOString();
+  const updates: Partial<OrderDoc> = { updatedAt: now };
+  const historyNotes: string[] = [];
+
+  if (params.orderStatus && params.orderStatus !== existing.orderStatus) {
+    updates.orderStatus = params.orderStatus;
+    historyNotes.push(`Order status: ${existing.orderStatus} → ${params.orderStatus}`);
+  }
+  if (params.verificationStatus && params.verificationStatus !== existing.verificationStatus) {
+    updates.verificationStatus = params.verificationStatus;
+    historyNotes.push(
+      `Verification: ${existing.verificationStatus} → ${params.verificationStatus}`
+    );
+  }
+  if (typeof params.internalNotes === 'string' && params.internalNotes !== existing.internalNotes) {
+    updates.internalNotes = params.internalNotes.trim();
+    historyNotes.push('Internal notes updated');
+  }
+
+  const historyEntry: OrderHistoryEntry = {
+    timestamp: now,
+    actor: params.adminEmail,
+    action: 'ADMIN_UPDATE',
+    orderStatus: updates.orderStatus ?? existing.orderStatus,
+    verificationStatus: updates.verificationStatus ?? existing.verificationStatus,
+    note: historyNotes.join(' | ') || 'Reviewed order',
+  };
+
+  await ordersCol.updateOne(
+    { orderId: params.orderId },
+    {
+      $set: updates,
+      $push: { history: historyEntry },
+    }
+  );
+
+  await db.collection('auditLogs').insertOne({
+    type: 'ORDER_UPDATE',
+    orderId: params.orderId,
+    actor: params.adminEmail,
+    changes: updates,
+    createdAt: now,
+  });
+
+  // Trigger Meta CAPI Purchase ONLY when transitioning to DELIVERED and never sent before
+  if (params.orderStatus === 'DELIVERED' && !existing.capiPurchaseSent) {
+    const capiResult = await sendMetaCapiEvent({
+      eventName: 'Purchase',
+      eventId: `purchase_${existing.orderId}`,
+      userData: {
+        phone: existing.phone,
+        email: existing.email,
+      },
+      customData: {
+        currency: 'BDT',
+        value: existing.totalAmount,
+        order_id: existing.orderId,
+        num_items: existing.items.reduce((acc, i) => acc + i.quantity, 0),
+        content_ids: existing.items.map((i) => i.productId),
+      },
+    });
+
+    if (capiResult.ok) {
+      await ordersCol.updateOne(
+        { orderId: params.orderId },
+        { $set: { capiPurchaseSent: true, capiPurchaseSentAt: new Date().toISOString() } }
+      );
+    }
+  }
+
+  const updated = await ordersCol.findOne({ orderId: params.orderId });
+  if (!updated) return null;
+  const copy = { ...updated } as unknown as Record<string, unknown>;
+  delete copy._id;
+  return copy as unknown as OrderDoc;
+}
