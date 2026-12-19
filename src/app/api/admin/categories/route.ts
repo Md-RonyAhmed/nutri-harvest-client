@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
     };
 
     await db.collection<CategoryDoc>('categories').insertOne(doc);
-    emitRealtimeEvent('category:updated', { slug: doc.slug });
+    await emitRealtimeEvent('category:updated', { slug: doc.slug });
     return NextResponse.json({ category: doc }, { status: 201 });
   } catch (error) {
     console.error('POST /api/admin/categories error:', error instanceof Error ? error.message : 'Unknown');

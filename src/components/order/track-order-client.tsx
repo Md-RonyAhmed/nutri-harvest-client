@@ -1,14 +1,14 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { io } from 'socket.io-client';
 import { AlertCircle, CheckCircle2, Clock, Package, Search, Truck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatBdt } from '@/lib/order';
+import { connectRealtime } from '@/lib/realtime-client';
 import { OrderItemSnapshot, OrderStatus } from '@/types/order';
 
 interface TrackedOrder {
@@ -69,6 +69,10 @@ const STATUS_LABELS_BN: Record<OrderStatus, { label: string; desc: string; color
   },
 };
 
+function isOrderStatus(value: unknown): value is OrderStatus {
+  return typeof value === 'string' && Object.hasOwn(STATUS_LABELS_BN, value);
+}
+
 const TIMELINE_STEPS: { key: OrderStatus; label: string }[] = [
   { key: 'PENDING', label: 'অর্ডার গৃহীত' },
   { key: 'CONFIRMED', label: 'নিশ্চিতকৃত' },
@@ -84,29 +88,47 @@ export function TrackOrderClient() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [order, setOrder] = useState<TrackedOrder | null>(null);
+  const validatedPhoneRef = useRef('');
 
   useEffect(() => {
     if (!order?.orderId) return;
-    const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || undefined;
-    const socket = io(socketUrl, {
-      path: '/socket.io',
-      auth: { orderId: order.orderId },
-      transports: ['websocket', 'polling'],
+    return connectRealtime({
+      getToken: async () => {
+        const response = await fetch('/api/orders/track', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            orderId: order.orderId,
+            phone: validatedPhoneRef.current,
+          }),
+        });
+        if (!response.ok) throw new Error(`Realtime auth failed (${response.status}).`);
+        const data = (await response.json()) as {
+          order: TrackedOrder;
+          socketToken: string | null;
+        };
+        if (!data.socketToken) throw new Error('Realtime access token was not returned.');
+        setOrder(data.order);
+        return data.socketToken;
+      },
+      onEvent: ({ event, payload }) => {
+        const orderStatus = payload.orderStatus;
+        if (
+          event === 'order:updated' &&
+          payload.orderId === order.orderId &&
+          isOrderStatus(orderStatus)
+        ) {
+          setOrder((prev) => (prev ? { ...prev, orderStatus } : prev));
+        }
+      },
     });
-    socket.on('order:updated', (payload: { orderId?: string; orderStatus?: OrderStatus }) => {
-      if (payload.orderId === order.orderId && payload.orderStatus) {
-        setOrder((prev) => (prev ? { ...prev, orderStatus: payload.orderStatus! } : prev));
-      }
-    });
-    return () => {
-      socket.disconnect();
-    };
   }, [order?.orderId]);
 
   const handleTrack = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setOrder(null);
+    validatedPhoneRef.current = '';
 
     if (!orderId.trim() || !phone.trim()) {
       setError('অনুগ্রহ করে অর্ডার আইডি এবং মোবাইল নম্বর দুটিই দিন।');
@@ -124,6 +146,7 @@ export function TrackOrderClient() {
       if (!res.ok) {
         setError(data.error || 'অর্ডার খুঁজে পাওয়া যায়নি।');
       } else {
+        validatedPhoneRef.current = phone.trim();
         setOrder(data.order);
       }
     } catch {

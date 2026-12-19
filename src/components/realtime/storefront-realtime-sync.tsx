@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { io } from 'socket.io-client';
+import { connectRealtime } from '@/lib/realtime-client';
 
 export function StorefrontRealtimeSync() {
   const router = useRouter();
@@ -12,25 +12,24 @@ export function StorefrontRealtimeSync() {
       return;
     }
 
-    const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || undefined;
-    const socket = io(socketUrl, {
-      path: '/socket.io',
-      transports: ['websocket', 'polling'],
-      reconnectionAttempts: 5,
+    return connectRealtime({
+      getToken: async () => {
+        const response = await fetch('/api/realtime-token', { cache: 'no-store' });
+        if (!response.ok) throw new Error(`Realtime auth failed (${response.status}).`);
+        const data = (await response.json()) as { token: string };
+        return data.token;
+      },
+      onEvent: ({ event }) => {
+        if (
+          event === 'product:created' ||
+          event === 'product:updated' ||
+          event === 'product:deleted' ||
+          event === 'category:updated'
+        ) {
+          router.refresh();
+        }
+      },
     });
-
-    const refreshStorefront = () => {
-      router.refresh();
-    };
-
-    socket.on('product:created', refreshStorefront);
-    socket.on('product:updated', refreshStorefront);
-    socket.on('product:deleted', refreshStorefront);
-    socket.on('category:updated', refreshStorefront);
-
-    return () => {
-      socket.disconnect();
-    };
   }, [router]);
 
   return null;

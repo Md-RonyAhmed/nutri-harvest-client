@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { signRealtimeToken } from '@/lib/realtime-token.mjs';
+import { getRealtimeTokenSecret, isRealtimeConfigured } from '@/lib/realtime-redis';
 import { trackOrderByIdAndPhone } from '@/lib/services/orders';
 
 export async function POST(request: NextRequest) {
@@ -22,8 +24,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const socketSecret = getRealtimeTokenSecret();
+    const socketToken =
+      isRealtimeConfigured() && socketSecret && socketSecret.length >= 32
+        ? signRealtimeToken({ orderId: order.orderId }, socketSecret, 5 * 60)
+        : null;
+
     // Return only customer-safe fields (never internalNotes, riskScore, riskReasons, etc.)
     return NextResponse.json({
+      socketToken,
       order: {
         orderId: order.orderId,
         customerName: order.customerName,

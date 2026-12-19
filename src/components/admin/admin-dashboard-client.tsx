@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { io } from 'socket.io-client';
 import {
   AlertTriangle,
   BarChart3,
@@ -43,6 +42,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { getMediaUrl } from '@/lib/media';
 import { formatBdt } from '@/lib/order';
+import { connectRealtime } from '@/lib/realtime-client';
 import {
   AuditLogItem,
   CustomerInsightItem,
@@ -225,43 +225,35 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
   }, [loadDashboard, loadOrders, loadProducts, loadCategories]);
 
   useEffect(() => {
-    const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || undefined;
-    const socket = io(socketUrl, {
-      path: '/socket.io',
-      auth: { role: 'admin' },
-      transports: ['websocket', 'polling'],
+    return connectRealtime({
+      getToken: async () => {
+        const response = await fetch('/api/admin/realtime-token', { cache: 'no-store' });
+        if (!response.ok) throw new Error(`Realtime auth failed (${response.status}).`);
+        const data = (await response.json()) as { token: string };
+        return data.token;
+      },
+      onStatus: setSocketConnected,
+      onEvent: ({ event, payload }) => {
+        if (event === 'order:created') {
+          showToast(
+            `নতুন অর্ডার এসেছে: ${String(payload.orderId || '')} (${formatBdt(
+              typeof payload.totalAmount === 'number' ? payload.totalAmount : 0
+            )})`
+          );
+          void Promise.all([loadDashboard(), loadOrders(), loadProducts()]);
+        } else if (event === 'order:updated') {
+          void Promise.all([loadDashboard(), loadOrders()]);
+        } else if (
+          event === 'product:created' ||
+          event === 'product:updated' ||
+          event === 'product:deleted'
+        ) {
+          void Promise.all([loadProducts(), loadDashboard()]);
+        } else if (event === 'category:updated') {
+          void loadCategories();
+        }
+      },
     });
-
-    socket.on('connect', () => setSocketConnected(true));
-    socket.on('disconnect', () => setSocketConnected(false));
-
-    socket.on('order:created', (payload: { orderId?: string; totalAmount?: number }) => {
-      showToast(
-        `নতুন অর্ডার এসেছে: ${payload.orderId || ''} (${formatBdt(payload.totalAmount ?? 0)})`
-      );
-      void Promise.all([loadDashboard(), loadOrders(), loadProducts()]);
-    });
-
-    socket.on('order:updated', () => {
-      void Promise.all([loadDashboard(), loadOrders()]);
-    });
-
-    socket.on('product:created', () => {
-      void Promise.all([loadProducts(), loadDashboard()]);
-    });
-    socket.on('product:updated', () => {
-      void Promise.all([loadProducts(), loadDashboard()]);
-    });
-    socket.on('product:deleted', () => {
-      void Promise.all([loadProducts(), loadDashboard()]);
-    });
-    socket.on('category:updated', () => {
-      void loadCategories();
-    });
-
-    return () => {
-      socket.disconnect();
-    };
   }, [loadDashboard, loadOrders, loadProducts, loadCategories]);
 
   const handleLogout = async () => {

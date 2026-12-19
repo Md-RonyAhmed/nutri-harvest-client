@@ -29,6 +29,26 @@ To learn more about Next.js, take a look at the following resources:
 
 You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
 
+## Realtime updates on Vercel
+
+Realtime connections use a WebSocket endpoint in the Next.js API routes, so a separate
+Node.js server is not required. Enable Fluid Compute for the Vercel project, connect an Upstash
+Redis database, and make sure its `REDIS_URL` environment variable is available in every
+environment where the app runs. Redis Streams deliver updates between function instances.
+
+Set `REALTIME_TOKEN_SECRET` in Vercel to a private random value of at least 32 characters.
+Generate one with `openssl rand -base64 48`. Do not expose it with a `NEXT_PUBLIC_` prefix.
+
+Admin sessions, verified order lookups, and storefront clients receive short-lived WebSocket
+tokens with access restricted to their respective update channels. Connections reconnect
+automatically because Vercel closes WebSockets when their function reaches its maximum
+duration.
+
+To test WebSocket upgrades locally, use `vercel dev` and configure `REDIS_URL` and
+`REALTIME_TOKEN_SECRET`; plain `next dev` does not emulate Vercel's WebSocket upgrade runtime.
+A Vercel preview deployment with Upstash configured is the best way to verify cross-instance
+delivery.
+
 ## Deploy on Vercel
 
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.

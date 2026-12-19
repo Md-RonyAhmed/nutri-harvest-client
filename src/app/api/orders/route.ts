@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
     });
 
     if (!result.duplicate) {
-      emitRealtimeEvent(
+      await emitRealtimeEvent(
         'order:created',
         {
           orderId: result.order.orderId,

@@ -13,7 +13,6 @@ import {
   Phone,
   Plus,
   Search,
-  Send,
   ShoppingBag,
   Trash2,
   Truck,
@@ -22,6 +21,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { MessengerLink } from '@/components/layout/messenger-link';
 import { buildCallHref, buildWhatsAppUrl, contactConfig } from '@/config/contact';
 import { useOrder } from '@/context/order-context';
 import { BD_DISTRICTS } from '@/data/districts';
@@ -412,16 +412,12 @@ export function CheckoutClient() {
                       </a>
                     )}
                     {contactConfig.hasMessenger && (
-                      <a
+                      <MessengerLink
                         href={contactConfig.messengerUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() => trackEvent.contactClick('messenger', 'checkout_page')}
+                        location="checkout_page"
+                        label="Messenger"
                         className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-border bg-background px-3 text-sm font-semibold text-foreground hover:bg-secondary"
-                      >
-                        <Send className="h-4 w-4 shrink-0" />
-                        <span>Messenger</span>
-                      </a>
+                      />
                     )}
                   </>
                 );

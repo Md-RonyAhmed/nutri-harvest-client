@@ -62,7 +62,7 @@ export async function PATCH(
       return NextResponse.json({ error: 'Order not found' }, { status: 404 });
     }
 
-    emitRealtimeEvent(
+    await emitRealtimeEvent(
       'order:updated',
       {
         orderId: updated.orderId,
@@ -71,7 +71,7 @@ export async function PATCH(
       },
       'admin'
     );
-    emitRealtimeEvent(
+    await emitRealtimeEvent(
       'order:updated',
       { orderId: updated.orderId, orderStatus: updated.orderStatus },
       `order:${updated.orderId}`

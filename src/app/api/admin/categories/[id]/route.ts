@@ -25,7 +25,7 @@ export async function DELETE(
     if (res.deletedCount === 0) {
       return NextResponse.json({ error: 'ক্যাটাগরি পাওয়া যায়নি।' }, { status: 404 });
     }
-    emitRealtimeEvent('category:updated', { id });
+    await emitRealtimeEvent('category:updated', { id });
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error('DELETE /api/admin/categories error:', error instanceof Error ? error.message : 'Unknown');

@@ -4,6 +4,7 @@ import { MessageCircle, Phone, Send } from 'lucide-react';
 import { buildCallHref, buildInquiryWhatsAppUrl, contactConfig } from '@/config/contact';
 import { trackEvent } from '@/lib/analytics';
 import { cn } from '@/lib/utils';
+import { MessengerLink } from '@/components/layout/messenger-link';
 
 interface ContactChannelButtonProps {
   channel: 'whatsapp' | 'messenger' | 'call';
@@ -31,10 +32,7 @@ export function ContactChannelButton({
           : null
         : buildCallHref();
 
-  const Icon =
-    channel === 'whatsapp' ? MessageCircle : channel === 'messenger' ? Send : Phone;
-
-  const isExternal = channel !== 'call';
+  const Icon = channel === 'whatsapp' ? MessageCircle : channel === 'messenger' ? Send : Phone;
 
   if (!href) {
     return (
@@ -52,11 +50,24 @@ export function ContactChannelButton({
     );
   }
 
+  if (channel === 'messenger') {
+    return (
+      <MessengerLink
+        href={href}
+        location={location}
+        label={label}
+        className={cn(
+          'px-4 py-2.5 text-sm',
+          compact && 'px-2.5 py-2 text-xs',
+          className
+        )}
+      />
+    );
+  }
+
   return (
     <a
       href={href}
-      target={isExternal ? '_blank' : undefined}
-      rel={isExternal ? 'noopener noreferrer' : undefined}
       onClick={() => trackEvent.contactClick(channel, location)}
       className={cn(
         'inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14532D]',

@@ -124,7 +124,7 @@ export async function POST(request: NextRequest) {
       createdAt: now,
     });
 
-    emitRealtimeEvent('product:created', {
+    await emitRealtimeEvent('product:created', {
       id: newProduct.id,
       slug: newProduct.slug,
       nameBn: newProduct.nameBn,

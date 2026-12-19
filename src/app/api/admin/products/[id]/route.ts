@@ -96,7 +96,7 @@ export async function PATCH(
     const copy = { ...updated } as unknown as Record<string, unknown>;
     delete copy._id;
 
-    emitRealtimeEvent('product:updated', { id, slug: updated.slug });
+    await emitRealtimeEvent('product:updated', { id, slug: updated.slug });
 
     return NextResponse.json({ product: copy });
   } catch (error) {
@@ -133,7 +133,7 @@ export async function DELETE(
       actor: admin.email,
       createdAt: new Date().toISOString(),
     });
-    emitRealtimeEvent('product:deleted', { id });
+    await emitRealtimeEvent('product:deleted', { id });
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error('DELETE /api/admin/products error:', error instanceof Error ? error.message : 'Unknown');
