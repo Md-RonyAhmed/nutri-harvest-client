@@ -167,7 +167,7 @@ export function CheckoutClient() {
         <form
           onSubmit={handleSubmit}
           noValidate
-          className="min-w-0 space-y-5 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-7 lg:col-span-7"
+          className="order-2 min-w-0 space-y-5 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-7 lg:order-none lg:col-span-7"
         >
           <h2 className="text-xl font-bold text-foreground">ডেলিভারি ও যোগাযোগের তথ্য</h2>
 
@@ -355,6 +355,74 @@ export function CheckoutClient() {
             </p>
           </div>
 
+          {/* Mobile order summary, placed immediately before the confirm button */}
+          <div className="space-y-3 rounded-xl border border-border bg-background p-3 lg:hidden">
+            <h3 className="text-base font-bold text-foreground">অর্ডার সামারি ({totalCount}টি পণ্য)</h3>
+
+            <div className="divide-y divide-border">
+              {items.map((item) => (
+                <div
+                  key={`mobile-${item.productId}-${item.variantId}`}
+                  className="flex items-start justify-between gap-3 py-3"
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-border bg-card p-1">
+                      <Image
+                        src={getMediaUrl(item.image)}
+                        alt={item.nameBn}
+                        fill
+                        sizes="48px"
+                        className="object-contain"
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-foreground">{item.nameBn}</p>
+                      <p className="text-xs text-muted-foreground">{item.variantLabel}</p>
+                      <div className="mt-1.5 inline-flex items-center rounded-lg border border-border bg-card">
+                        <button
+                          type="button"
+                          aria-label="পরিমাণ কমান"
+                          onClick={() => updateQuantity(item.productId, item.variantId, -1)}
+                          className="inline-flex h-7 w-7 items-center justify-center text-foreground hover:bg-secondary cursor-pointer"
+                        >
+                          <Minus className="h-3 w-3" />
+                        </button>
+                        <span className="min-w-7 text-center text-xs font-semibold">{item.quantity}</span>
+                        <button
+                          type="button"
+                          aria-label="পরিমাণ বাড়ান"
+                          onClick={() => updateQuantity(item.productId, item.variantId, 1)}
+                          className="inline-flex h-7 w-7 items-center justify-center text-foreground hover:bg-secondary cursor-pointer"
+                        >
+                          <Plus className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 flex-col items-end gap-1.5">
+                    <span className="text-sm font-bold text-foreground">
+                      {item.unitPrice !== null ? formatBdt(item.unitPrice * item.quantity) : 'কনফার্মযোগ্য'}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="পণ্য মুছুন"
+                      onClick={() => removeItem(item.productId, item.variantId)}
+                      className="text-xs text-destructive hover:underline cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex items-center justify-between gap-2 border-t border-border pt-3 text-base font-bold text-foreground">
+              <span>সর্বমোট পরিশোধযোগ্য</span>
+              <span className="shrink-0 text-lg text-[#14532D] dark:text-[#4ADE80]">{formatBdt(subtotal)}</span>
+            </div>
+          </div>
+
           <Button
             type="submit"
             disabled={submitting || hasUnpricedItems}
@@ -427,7 +495,7 @@ export function CheckoutClient() {
         </form>
 
         {/* Right: Order Summary */}
-        <aside className="min-w-0 space-y-4 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-6 lg:col-span-5">
+        <aside className="order-1 hidden min-w-0 space-y-4 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-6 lg:order-none lg:block lg:col-span-5">
           <h2 className="text-xl font-bold text-foreground">অর্ডার সামারি ({totalCount}টি পণ্য)</h2>
 
           <div className="divide-y divide-border">
