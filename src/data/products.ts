@@ -218,9 +218,9 @@ export const PRODUCTS: Product[] = [
     freeGoldenSpoon: true,
     isFeatured: true,
     variants: [
-      { id: 'chia-250g', label: '250g', price: null },
-      { id: 'chia-500g', label: '500g', price: null },
-      { id: 'chia-1kg', label: '1 kg', price: null },
+      { id: 'chia-1kg', label: '1 kg', price: 800 },
+      { id: 'chia-500g', label: '500g', price: 400 },
+      { id: 'chia-250g', label: '250g', price: 250 },
     ],
   },
   {
@@ -274,8 +274,9 @@ export const PRODUCTS: Product[] = [
     image: '/images/products/walnut.jpeg',
     isFeatured: false,
     variants: [
-      { id: 'walnut-250g', label: '250g', price: null },
-      { id: 'walnut-500g', label: '500g', price: null },
+      { id: 'walnut-1kg', label: '1 kg', price: 1650 },
+      { id: 'walnut-500g', label: '500g', price: 850 },
+      { id: 'walnut-250g', label: '250g', price: 440 },
     ],
   },
   {
@@ -291,8 +292,9 @@ export const PRODUCTS: Product[] = [
     image: '/images/products/cheshaw-nut.jpeg',
     isFeatured: false,
     variants: [
-      { id: 'cashew-250g', label: '250g', price: null },
-      { id: 'cashew-500g', label: '500g', price: null },
+      { id: 'cashew-1kg', label: '1 kg', price: 1850 },
+      { id: 'cashew-500g', label: '500g', price: 950 },
+      { id: 'cashew-250g', label: '250g', price: 490 },
     ],
   },
   {
@@ -308,8 +310,9 @@ export const PRODUCTS: Product[] = [
     image: '/images/products/kath-badam.jpeg',
     isFeatured: false,
     variants: [
-      { id: 'kath-badam-250g', label: '250g', price: null },
-      { id: 'kath-badam-500g', label: '500g', price: null },
+      { id: 'kath-badam-1kg', label: '1 kg', price: 1550 },
+      { id: 'kath-badam-500g', label: '500g', price: 790 },
+      { id: 'kath-badam-250g', label: '250g', price: 420 },
     ],
   },
   {
@@ -325,8 +328,9 @@ export const PRODUCTS: Product[] = [
     image: '/images/products/black-kichmich.jpeg',
     isFeatured: false,
     variants: [
-      { id: 'black-raisins-250g', label: '250g', price: null },
-      { id: 'black-raisins-500g', label: '500g', price: null },
+      { id: 'black-raisins-1kg', label: '1 kg', price: 1150 },
+      { id: 'black-raisins-500g', label: '500g', price: 600 },
+      { id: 'black-raisins-250g', label: '250g', price: 300 },
     ],
   },
   {
@@ -342,8 +346,9 @@ export const PRODUCTS: Product[] = [
     image: '/images/products/golden-kichmich.jpeg',
     isFeatured: false,
     variants: [
-      { id: 'golden-raisins-250g', label: '250g', price: null },
-      { id: 'golden-raisins-500g', label: '500g', price: null },
+      { id: 'golden-raisins-1kg', label: '1 kg', price: 1080 },
+      { id: 'golden-raisins-500g', label: '500g', price: 550 },
+      { id: 'golden-raisins-250g', label: '250g', price: 290 },
     ],
   },
   {
@@ -359,8 +364,9 @@ export const PRODUCTS: Product[] = [
     image: '/images/products/china-badam.jpeg',
     isFeatured: false,
     variants: [
-      { id: 'china-badam-250g', label: '250g', price: null },
-      { id: 'china-badam-500g', label: '500g', price: null },
+      { id: 'china-badam-1kg', label: '1 kg', price: 500 },
+      { id: 'china-badam-500g', label: '500g', price: 270 },
+      { id: 'china-badam-250g', label: '250g', price: 150 },
     ],
   },
   {
@@ -376,8 +382,9 @@ export const PRODUCTS: Product[] = [
     image: '/images/products/thai-badam.jpeg',
     isFeatured: false,
     variants: [
-      { id: 'thai-badam-250g', label: '250g', price: null },
-      { id: 'thai-badam-500g', label: '500g', price: null },
+      { id: 'thai-badam-1kg', label: '1 kg', price: 500 },
+      { id: 'thai-badam-500g', label: '500g', price: 270 },
+      { id: 'thai-badam-250g', label: '250g', price: 150 },
     ],
   },
   {
@@ -393,8 +400,9 @@ export const PRODUCTS: Product[] = [
     image: '/images/products/khurma-khejur.jpeg',
     isFeatured: false,
     variants: [
-      { id: 'khurma-250g', label: '250g', price: null },
-      { id: 'khurma-500g', label: '500g', price: null },
+      { id: 'khurma-1kg', label: '1 kg', price: 400 },
+      { id: 'khurma-500g', label: '500g', price: 220 },
+      { id: 'khurma-250g', label: '250g', price: 150 },
     ],
   },
   {
@@ -410,8 +418,9 @@ export const PRODUCTS: Product[] = [
     image: '/images/products/pumkin.jpeg',
     isFeatured: false,
     variants: [
-      { id: 'pumpkin-250g', label: '250g', price: null },
-      { id: 'pumpkin-500g', label: '500g', price: null },
+      { id: 'pumpkin-1kg', label: '1 kg', price: 950 },
+      { id: 'pumpkin-500g', label: '500g', price: 490 },
+      { id: 'pumpkin-250g', label: '250g', price: 250 },
     ],
   },
   {
@@ -427,8 +436,47 @@ export const PRODUCTS: Product[] = [
     image: '/images/products/sunflower.jpeg',
     isFeatured: false,
     variants: [
-      { id: 'sunflower-250g', label: '250g', price: null },
-      { id: 'sunflower-500g', label: '500g', price: null },
+      { id: 'sunflower-1kg', label: '1 kg', price: 500 },
+      { id: 'sunflower-500g', label: '500g', price: 270 },
+      { id: 'sunflower-250g', label: '250g', price: 150 },
+    ],
+  },
+  {
+    id: 'white-sesame-seeds',
+    slug: 'white-sesame-seeds',
+    nameBn: 'সাদা তিল (White Sesame Seeds)',
+    nameEn: 'White Sesame Seeds',
+    category: 'seeds-oats',
+    shortDescBn: 'বাছাইকৃত সাদা তিল।',
+    longDescBn: 'পরিষ্কার ও বাছাইকৃত সাদা তিল।',
+    highlightsBn: [],
+    image: 'https://res.cloudinary.com/dn3mgynbv/image/upload/v1797686097/nutriharvest/images/products/White%20Sesame%20Seeds.jpg',
+    cloudinaryPublicId: 'nutriharvest/images/products/White Sesame Seeds',
+    isFeatured: false,
+    displayOrder: 21,
+    variants: [
+      { id: 'white-sesame-seeds-1kg', label: '1 kg', price: 500 },
+      { id: 'white-sesame-seeds-500g', label: '500g', price: 270 },
+      { id: 'white-sesame-seeds-250g', label: '250g', price: 150 },
+    ],
+  },
+  {
+    id: 'black-seeds',
+    slug: 'black-seeds',
+    nameBn: 'কালোজিরা (Black Seeds)',
+    nameEn: 'Black Seeds',
+    category: 'seeds-oats',
+    shortDescBn: 'বাছাইকৃত কালোজিরা।',
+    longDescBn: 'পরিষ্কার ও বাছাইকৃত কালোজিরা।',
+    highlightsBn: [],
+    image: 'https://res.cloudinary.com/dn3mgynbv/image/upload/v1797686107/nutriharvest/images/products/Black%20Seeds.jpg',
+    cloudinaryPublicId: 'nutriharvest/images/products/Black Seeds',
+    isFeatured: false,
+    displayOrder: 22,
+    variants: [
+      { id: 'black-seeds-1kg', label: '1 kg', price: 600 },
+      { id: 'black-seeds-500g', label: '500g', price: 300 },
+      { id: 'black-seeds-250g', label: '250g', price: 180 },
     ],
   },
 ];

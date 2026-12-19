@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { BD_DISTRICTS } from '@/data/districts';
-import { getDb, isDatabaseConfigured } from '@/lib/db';
+import { getDb, getMongoClient, isDatabaseConfigured } from '@/lib/db';
 import { sendMetaCapiEvent } from '@/lib/meta-capi';
 import { normalizeBdPhone } from '@/lib/order';
 import { seedCatalogIfEmpty } from '@/lib/services/products';
@@ -20,6 +20,7 @@ export interface CreateOrderRequestInput {
   address: string;
   email?: string;
   note?: string;
+  idempotencyKey: string;
   items: { productId: string; variantId: string; quantity: number }[];
   utm?: Record<string, string>;
   clientIp?: string;
@@ -51,6 +52,9 @@ export async function createOrderInDb(input: CreateOrderRequestInput): Promise<{
   const email = input.email?.trim() || undefined;
   const note = input.note?.trim() || undefined;
 
+  if (!/^[\da-f]{8}-([\da-f]{4}-){3}[\da-f]{12}$/i.test(input.idempotencyKey)) {
+    throw new Error('VALIDATION:অর্ডার জমা দেওয়ার অনুরোধটি সঠিক নয়। অনুগ্রহ করে আবার চেষ্টা করুন।');
+  }
   if (customerName.length < 2 || customerName.length > 120) {
     throw new Error('VALIDATION:অনুগ্রহ করে আপনার সঠিক পুরো নাম লিখুন।');
   }
@@ -74,6 +78,15 @@ export async function createOrderInDb(input: CreateOrderRequestInput): Promise<{
   const db = await getDb();
   const productsCol = db.collection<Product>('products');
   const ordersCol = db.collection<OrderDoc>('orders');
+
+  await ordersCol.createIndex({ idempotencyKey: 1 }, { unique: true, sparse: true });
+
+  const existingOrder = await ordersCol.findOne({ idempotencyKey: input.idempotencyKey });
+  if (existingOrder) {
+    const copy = { ...existingOrder } as unknown as Record<string, unknown>;
+    delete copy._id;
+    return { order: copy as unknown as OrderDoc, duplicate: true };
+  }
 
   // Resolve items authoritatively from DB
   const itemSnapshots: OrderItemSnapshot[] = [];
@@ -117,19 +130,6 @@ export async function createOrderInDb(input: CreateOrderRequestInput): Promise<{
     });
   }
 
-  // Prevent duplicate submission within 2 minutes with same phone & totalAmount
-  const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000).toISOString();
-  const recentDuplicate = await ordersCol.findOne({
-    phone,
-    totalAmount: subtotal,
-    createdAt: { $gte: twoMinutesAgo },
-  });
-  if (recentDuplicate) {
-    const copy = { ...recentDuplicate } as unknown as Record<string, unknown>;
-    delete copy._id;
-    return { order: copy as unknown as OrderDoc, duplicate: true };
-  }
-
   // Basic fraud-risk scoring (admin aid only; never auto-cancels)
   const riskReasons: string[] = [];
   let riskScore = 0;
@@ -159,22 +159,12 @@ export async function createOrderInDb(input: CreateOrderRequestInput): Promise<{
     riskReasons.push('বড় পরিমাণের অর্ডার (যাচাই প্রয়োজন)');
   }
 
-  // Atomic stock decrement
-  for (const snap of itemSnapshots) {
-    const res = await productsCol.updateOne(
-      { id: snap.productId, stockQuantity: { $gte: snap.quantity } },
-      { $inc: { stockQuantity: -snap.quantity }, $set: { updatedAt: new Date().toISOString() } }
-    );
-    if (res.matchedCount === 0) {
-      throw new Error(`VALIDATION:দুঃখিত, "${snap.nameBn}" স্টক শেষ হয়ে গেছে।`);
-    }
-  }
-
   const now = new Date().toISOString();
   const orderId = generateOrderId();
 
   const orderDoc: OrderDoc = {
     orderId,
+    idempotencyKey: input.idempotencyKey,
     customerName,
     phone,
     district,
@@ -183,7 +173,7 @@ export async function createOrderInDb(input: CreateOrderRequestInput): Promise<{
     ...(note ? { note } : {}),
     items: itemSnapshots,
     subtotal,
-    deliveryCharge: 0, // Always FREE nationwide for now
+    deliveryCharge: 0,
     totalAmount: subtotal,
     paymentMethod: 'COD',
     orderStatus: 'PENDING',
@@ -206,7 +196,44 @@ export async function createOrderInDb(input: CreateOrderRequestInput): Promise<{
     updatedAt: now,
   };
 
-  await ordersCol.insertOne(orderDoc);
+  const client = await getMongoClient();
+  const session = client.startSession();
+  try {
+    await session.withTransaction(async () => {
+      for (const snap of itemSnapshots) {
+        const res = await productsCol.updateOne(
+          { id: snap.productId, stockQuantity: { $gte: snap.quantity } },
+          {
+            $inc: { stockQuantity: -snap.quantity },
+            $set: { updatedAt: new Date().toISOString() },
+          },
+          { session }
+        );
+        if (res.matchedCount === 0) {
+          throw new Error(`VALIDATION:দুঃখিত, "${snap.nameBn}" স্টক শেষ হয়ে গেছে।`);
+        }
+      }
+
+      await ordersCol.insertOne(orderDoc, { session });
+    });
+  } catch (error) {
+    if (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === 11000
+    ) {
+      const duplicateOrder = await ordersCol.findOne({ idempotencyKey: input.idempotencyKey });
+      if (duplicateOrder) {
+        const copy = { ...duplicateOrder } as unknown as Record<string, unknown>;
+        delete copy._id;
+        return { order: copy as unknown as OrderDoc, duplicate: true };
+      }
+    }
+    throw error;
+  } finally {
+    await session.endSession();
+  }
 
   // Fire server-side Lead event (NOT Purchase, because COD order is PENDING)
   void sendMetaCapiEvent({

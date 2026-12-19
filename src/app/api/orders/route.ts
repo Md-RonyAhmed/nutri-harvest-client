@@ -20,6 +20,7 @@ export async function POST(request: NextRequest) {
       address: String(body.address ?? ''),
       email: body.email ? String(body.email) : undefined,
       note: body.note ? String(body.note) : undefined,
+      idempotencyKey: typeof body.idempotencyKey === 'string' ? body.idempotencyKey : '',
       items: Array.isArray(body.items) ? body.items : [],
       utm: body.utm && typeof body.utm === 'object' ? body.utm : undefined,
       clientIp,

@@ -104,6 +104,7 @@ export function OrderDrawer() {
                         type="button"
                         aria-label="পরিমাণ বাড়ান"
                         onClick={() => updateQuantity(item.productId, item.variantId, 1)}
+                        disabled={item.quantity >= 50}
                         className="inline-flex h-8 w-8 items-center justify-center text-foreground hover:bg-secondary cursor-pointer"
                       >
                         <Plus className="h-3.5 w-3.5" />

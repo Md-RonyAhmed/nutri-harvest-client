@@ -4,6 +4,7 @@ import React, {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -100,6 +101,63 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
 
   const totals = useMemo(() => calculateCartTotals(items), [items]);
 
+  useEffect(() => {
+    let cancelled = false;
+
+    async function refreshCartPrices() {
+      try {
+        const response = await fetch('/api/products', { cache: 'no-store' });
+        const data: { products?: Product[]; error?: string } = await response.json();
+        if (!response.ok) {
+          throw new Error(data.error || 'Could not refresh cart prices.');
+        }
+        if (!data.products) {
+          throw new Error('Product catalog response did not contain products.');
+        }
+        if (cancelled) return;
+
+        const productsById = new Map(data.products.map((product) => [product.id, product]));
+        const currentItems = readCartSnapshot();
+        const updatedItems = currentItems.map((item) => {
+          const product = productsById.get(item.productId);
+          const variant = product?.variants.find((candidate) => candidate.id === item.variantId);
+          if (!product || !variant) return item;
+          if (
+            item.nameBn === product.nameBn &&
+            item.nameEn === product.nameEn &&
+            item.variantLabel === variant.label &&
+            item.unitPrice === variant.price &&
+            item.image === product.image
+          ) {
+            return item;
+          }
+          return {
+            ...item,
+            nameBn: product.nameBn,
+            nameEn: product.nameEn,
+            variantLabel: variant.label,
+            unitPrice: variant.price,
+            image: product.image,
+          };
+        });
+
+        if (updatedItems.some((item, index) => item !== currentItems[index])) {
+          writeCart(updatedItems);
+        }
+      } catch (error) {
+        console.error(
+          'Failed to refresh cart prices:',
+          error instanceof Error ? error.message : 'Unknown error'
+        );
+      }
+    }
+
+    void refreshCartPrices();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const openDrawer = useCallback(
     (source = 'unknown') => {
       setIsDrawerOpen(true);
@@ -118,13 +176,16 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
 
   const addItem = useCallback((product: Product, variant: ProductVariant, quantity = 1) => {
     const prev = readCartSnapshot();
+    const safeQuantity = Math.max(1, Math.min(50, Math.floor(quantity)));
     const idx = prev.findIndex(
       (item) => item.productId === product.id && item.variantId === variant.id
     );
     const next =
       idx >= 0
         ? prev.map((item, i) =>
-            i === idx ? { ...item, quantity: item.quantity + quantity } : item
+            i === idx
+              ? { ...item, quantity: Math.min(50, Math.max(1, item.quantity) + safeQuantity) }
+              : item
           )
         : [
             ...prev,
@@ -136,7 +197,7 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
               nameEn: product.nameEn,
               variantLabel: variant.label,
               unitPrice: variant.price,
-              quantity: Math.max(1, Math.min(50, quantity)),
+              quantity: safeQuantity,
               image: product.image,
             },
           ];
@@ -163,7 +224,7 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
     const next = prev
       .map((item) => {
         if (item.productId !== productId || item.variantId !== variantId) return item;
-        const nextQty = item.quantity + delta;
+        const nextQty = Math.min(50, Math.max(1, item.quantity) + delta);
         return nextQty > 0 ? { ...item, quantity: nextQty } : null;
       })
       .filter((item): item is CartItem => item !== null);

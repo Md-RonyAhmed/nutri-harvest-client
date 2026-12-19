@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { FacebookIcon } from '@/components/icons/brand-icons';
 import { ContactChannelButton } from '@/components/layout/contact-actions';
 import { contactConfig } from '@/config/contact';
 import { siteConfig } from '@/config/site';
@@ -56,6 +57,16 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/about" className="hover:text-white hover:underline">
+                  আমাদের সম্পর্কে
+                </Link>
+              </li>
+              <li>
+                <Link href="/contact" className="hover:text-white hover:underline">
+                  যোগাযোগ
+                </Link>
+              </li>
+              <li>
                 <Link href="/#delivery" className="hover:text-white hover:underline">
                   ফ্রি ডেলিভারি ও তথ্য
                 </Link>
@@ -105,8 +116,10 @@ export function Footer() {
                 href={contactConfig.facebookPageUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-block text-xs text-[#FAF8EF]/80 underline hover:text-white"
+                aria-label="আমাদের অফিশিয়াল Facebook পেজ ভিজিট করুন"
+                className="inline-flex items-center gap-1.5 text-xs text-[#FAF8EF]/80 underline hover:text-white"
               >
+                <FacebookIcon className="h-4 w-4 shrink-0" />
                 আমাদের অফিশিয়াল Facebook পেজ ভিজিট করুন
               </a>
             )}

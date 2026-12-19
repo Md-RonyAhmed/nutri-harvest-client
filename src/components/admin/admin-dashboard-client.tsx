@@ -15,7 +15,6 @@ import {
   LayoutDashboard,
   LogOut,
   MapPin,
-  MessageCircle,
   Minus,
   Package,
   Phone,
@@ -30,6 +29,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/icons/brand-icons';
 import {
   OrderStatusBreakdownChart,
   RevenueTrendChart,
@@ -1322,7 +1322,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-semibold"
               >
-                <MessageCircle className="h-3.5 w-3.5 text-[#65A30D]" />
+                <WhatsAppIcon className="h-3.5 w-3.5" />
                 <span>WhatsApp</span>
               </a>
             </div>

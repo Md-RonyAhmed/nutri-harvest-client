@@ -10,10 +10,16 @@ import { siteConfig } from '@/config/site';
 import { useOrder } from '@/context/order-context';
 
 const NAV_LINKS = [
-  { href: '/', label: 'হোম' },
   { href: '/products', label: 'সকল পণ্য' },
   { href: '/products?combo=true', label: 'কম্বো প্যাক' },
   { href: '/track-order', label: 'অর্ডার ট্র্যাক' },
+  { href: '/about', label: 'আমাদের সম্পর্কে' },
+  { href: '/contact', label: 'যোগাযোগ' },
+];
+
+const MOBILE_NAV_LINKS = [
+  { href: '/', label: 'হোম' },
+  ...NAV_LINKS,
   { href: '/#faq', label: 'প্রশ্নোত্তর' },
 ];
 
@@ -48,12 +54,12 @@ export function Header() {
           </div>
         </Link>
 
-        <nav aria-label="Primary Navigation" className="hidden items-center gap-5 lg:flex">
+        <nav aria-label="Primary Navigation" className="hidden items-center gap-3 lg:flex xl:gap-5">
           {NAV_LINKS.map((link) => (
             <Link
               key={link.href}
               href={link.href}
-              className="text-base font-medium text-foreground transition-colors hover:text-[#14532D] dark:hover:text-[#4ADE80]"
+              className="text-sm font-medium text-foreground transition-colors hover:text-[#14532D] dark:hover:text-[#4ADE80] xl:text-base"
             >
               {link.label}
             </Link>
@@ -92,7 +98,7 @@ export function Header() {
           className="border-t border-border bg-card px-4 py-3 lg:hidden"
         >
           <ul className="space-y-1">
-            {NAV_LINKS.map((link) => (
+            {MOBILE_NAV_LINKS.map((link) => (
               <li key={link.href}>
                 <Link
                   href={link.href}

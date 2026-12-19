@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { LoaderCircle, Send } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
+import { MessengerIcon } from '@/components/icons/brand-icons';
 import { trackEvent } from '@/lib/analytics';
 import { cn } from '@/lib/utils';
 
@@ -10,9 +11,10 @@ interface MessengerLinkProps {
   location: string;
   label: string;
   className?: string;
+  compact?: boolean;
 }
 
-export function MessengerLink({ href, location, label, className }: MessengerLinkProps) {
+export function MessengerLink({ href, location, label, className, compact = false }: MessengerLinkProps) {
   const [isLoading, setIsLoading] = useState(false);
   const loadingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -35,6 +37,7 @@ export function MessengerLink({ href, location, label, className }: MessengerLin
   return (
     <a
       href={href}
+      aria-label={label}
       target="_blank"
       rel="noopener noreferrer"
       onClick={handleClick}
@@ -47,9 +50,9 @@ export function MessengerLink({ href, location, label, className }: MessengerLin
       {isLoading ? (
         <LoaderCircle className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
       ) : (
-        <Send className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <MessengerIcon className="h-4 w-4 shrink-0" />
       )}
-      <span>{label}</span>
+      <span className={compact ? 'max-[360px]:hidden' : undefined}>{label}</span>
     </a>
   );
 }

@@ -71,6 +71,7 @@ export interface OrderHistoryEntry {
 
 export interface OrderDoc {
   orderId: string;
+  idempotencyKey?: string;
   customerName: string;
   phone: string;
   district: string;

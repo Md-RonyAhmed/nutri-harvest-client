@@ -8,7 +8,6 @@ import {
   AlertCircle,
   CheckCircle2,
   ChevronDown,
-  MessageCircle,
   Minus,
   Phone,
   Plus,
@@ -22,6 +21,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { MessengerLink } from '@/components/layout/messenger-link';
+import { WhatsAppIcon } from '@/components/icons/brand-icons';
 import { buildCallHref, buildWhatsAppUrl, contactConfig } from '@/config/contact';
 import { useOrder } from '@/context/order-context';
 import { BD_DISTRICTS } from '@/data/districts';
@@ -53,6 +53,7 @@ export function CheckoutClient() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const trackedCheckoutRef = useRef(false);
+  const idempotencyRef = useRef<{ fingerprint: string; key: string } | null>(null);
 
   useEffect(() => {
     if (totalCount > 0 && !trackedCheckoutRef.current) {
@@ -93,22 +94,31 @@ export function CheckoutClient() {
 
     try {
       const utm = getStoredUtmParams();
+      const orderPayload = {
+        customerName: form.customerName.trim(),
+        phone: form.phone.trim(),
+        district: form.district,
+        address: form.address.trim(),
+        email: form.email?.trim() || undefined,
+        note: form.note?.trim() || undefined,
+        items: items.map((it) => ({
+          productId: it.productId,
+          variantId: it.variantId,
+          quantity: it.quantity,
+        })),
+        utm,
+      };
+      const fingerprint = JSON.stringify(orderPayload);
+      if (idempotencyRef.current?.fingerprint !== fingerprint) {
+        idempotencyRef.current = { fingerprint, key: crypto.randomUUID() };
+      }
+
       const res = await fetch('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          customerName: form.customerName.trim(),
-          phone: form.phone.trim(),
-          district: form.district,
-          address: form.address.trim(),
-          email: form.email?.trim() || undefined,
-          note: form.note?.trim() || undefined,
-          items: items.map((it) => ({
-            productId: it.productId,
-            variantId: it.variantId,
-            quantity: it.quantity,
-          })),
-          utm,
+          ...orderPayload,
+          idempotencyKey: idempotencyRef.current.key,
         }),
       });
 
@@ -120,6 +130,7 @@ export function CheckoutClient() {
       }
 
       trackEvent.orderSubmittedLead(data.orderId, totalCount, subtotal);
+      idempotencyRef.current = null;
       clearCart();
       router.push(`/order-success/${encodeURIComponent(data.orderId)}`);
     } catch {
@@ -392,6 +403,7 @@ export function CheckoutClient() {
                           type="button"
                           aria-label="পরিমাণ বাড়ান"
                           onClick={() => updateQuantity(item.productId, item.variantId, 1)}
+                          disabled={item.quantity >= 50}
                           className="inline-flex h-7 w-7 items-center justify-center text-foreground hover:bg-secondary cursor-pointer"
                         >
                           <Plus className="h-3 w-3" />
@@ -465,7 +477,7 @@ export function CheckoutClient() {
                         onClick={() => trackEvent.contactClick('whatsapp', 'checkout_page')}
                         className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[#166534]/30 bg-[#166534]/10 px-3 text-sm font-semibold text-[#14532D] hover:bg-[#166534]/20 dark:text-[#4ADE80]"
                       >
-                        <MessageCircle className="h-4 w-4 shrink-0" />
+                        <WhatsAppIcon className="h-4 w-4 shrink-0" />
                         <span>WhatsApp অর্ডার</span>
                       </a>
                     )}
@@ -531,6 +543,7 @@ export function CheckoutClient() {
                         type="button"
                         aria-label="পরিমাণ বাড়ান"
                         onClick={() => updateQuantity(item.productId, item.variantId, 1)}
+                        disabled={item.quantity >= 50}
                         className="inline-flex h-7 w-7 items-center justify-center text-foreground hover:bg-secondary cursor-pointer"
                       >
                         <Plus className="h-3 w-3" />

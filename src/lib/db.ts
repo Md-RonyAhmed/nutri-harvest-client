@@ -53,6 +53,7 @@ async function ensureIndexes(db: Db): Promise<void> {
     db.collection('products').createIndex({ isActive: 1, isCombo: -1, displayOrder: 1 }),
     db.collection('categories').createIndex({ slug: 1 }, { unique: true }),
     db.collection('orders').createIndex({ orderId: 1 }, { unique: true }),
+    db.collection('orders').createIndex({ idempotencyKey: 1 }, { unique: true, sparse: true }),
     db.collection('orders').createIndex({ phone: 1, createdAt: -1 }),
     db.collection('orders').createIndex({ orderStatus: 1, createdAt: -1 }),
     db.collection('users').createIndex({ email: 1 }, { unique: true }),
