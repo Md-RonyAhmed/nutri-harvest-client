@@ -360,7 +360,7 @@ export function CheckoutClient() {
             disabled={submitting || hasUnpricedItems}
             className="h-12 w-full rounded-xl bg-[#14532D] text-base font-bold text-white shadow-sm hover:bg-[#166534] cursor-pointer"
           >
-            {submitting ? 'অর্ডার জমা হচ্ছে...' : 'অর্ডার কনফার্মেশন রিকোয়েস্ট পাঠান'}
+            {submitting ? 'অর্ডার কনফার্ম হচ্ছে...' : 'অর্ডার কনফার্ম করুন'}
           </Button>
 
           {/* Direct Order Channels: WhatsApp, Call Now, Messenger */}
