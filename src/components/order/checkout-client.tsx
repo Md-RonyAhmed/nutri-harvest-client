@@ -200,7 +200,7 @@ export function CheckoutClient() {
               id="checkout-name"
               value={form.customerName}
               onChange={(e) => setForm({ ...form, customerName: e.target.value })}
-              placeholder="যেমন: মো. রাশেদুল ইসলাম"
+              placeholder="আপনার নাম লিখুন..."
               aria-invalid={Boolean(errors.customerName)}
               className="h-11 bg-background"
             />
@@ -302,14 +302,14 @@ export function CheckoutClient() {
 
           <div className="space-y-1.5">
             <Label htmlFor="checkout-address" className="text-sm font-semibold">
-              পূর্ণ ডেলিভারি ঠিকানা <span className="text-destructive">*</span>
+              সম্পূর্ণ ডেলিভারি ঠিকানা <span className="text-destructive">*</span>
             </Label>
             <Textarea
               id="checkout-address"
               rows={3}
               value={form.address}
               onChange={(e) => setForm({ ...form, address: e.target.value })}
-              placeholder="বাড়ি নম্বর, রোড, এলাকা / থানা / উপজেলা..."
+              placeholder="আপনার সম্পূর্ণ ঠিকানা লিখুন..."
               aria-invalid={Boolean(errors.address)}
               className="bg-background"
             />
@@ -344,13 +344,13 @@ export function CheckoutClient() {
 
             <div className="space-y-1.5">
               <Label htmlFor="checkout-note" className="text-sm font-semibold">
-                বিশেষ নির্দেশনা (ঐচ্ছিক)
+                অর্ডার নোট (ঐচ্ছিক)
               </Label>
               <Input
                 id="checkout-note"
                 value={form.note ?? ''}
                 onChange={(e) => setForm({ ...form, note: e.target.value })}
-                placeholder="যেমন: বিকাল ৪টার পর কল করবেন"
+                placeholder="যদি কোনো বিশেষ নির্দেশনা থাকে, এখানে লিখুন..."
                 className="h-11 bg-background"
               />
             </div>
@@ -462,7 +462,7 @@ export function CheckoutClient() {
                   form.customerName.trim() ? `নাম: ${form.customerName.trim()}` : '',
                   form.phone.trim() ? `মোবাইল: ${form.phone.trim()}` : '',
                   form.district ? `জেলা: ${form.district}` : '',
-                  form.address.trim() ? `ঠিকানা: ${form.address.trim()}` : '',
+                  form.address.trim() ? `সম্পূর্ণ ঠিকানা: ${form.address.trim()}` : '',
                 ].filter(Boolean);
                 const waHref = buildWhatsAppUrl(lines.join('\n'));
                 const callHref = buildCallHref();
@@ -582,7 +582,7 @@ export function CheckoutClient() {
               <span className="font-bold">ফ্রি (৳০)</span>
             </div>
             <div className="flex items-center justify-between gap-2 border-t border-border pt-3 text-base font-bold text-foreground sm:text-lg">
-              <span>সর্বমোট পরিশোধযোগ্য</span>
+              <span>সর্বমোট বিল</span>
               <span className="shrink-0 text-xl text-[#14532D] dark:text-[#4ADE80] sm:text-2xl">{formatBdt(subtotal)}</span>
             </div>
           </div>

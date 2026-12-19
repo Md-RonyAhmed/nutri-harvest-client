@@ -394,7 +394,7 @@ export function ProductDetailClient({
                   channel="whatsapp"
                   location="product_detail"
                   productName={product.nameBn}
-                  label="WhatsApp-এ জিজ্ঞাসা"
+                  label="WhatsApp-এ অর্ডার করুন"
                   className="w-full border border-[#65A30D]/30 bg-[#EEF5E6] text-[#14532D] hover:bg-[#E2EFD6] dark:bg-[#1E2E26] dark:text-[#86EFAC]"
                 />
                 <ContactChannelButton
