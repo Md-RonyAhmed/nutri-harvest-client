@@ -18,7 +18,7 @@ import { CategoryDoc, Product } from '@/types/product';
 type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'newest';
 
 function CatalogProductCard({ product }: { product: Product }) {
-  const { addItem } = useOrder();
+  const { addItem, buyNow } = useOrder();
   const router = useRouter();
   const [selectedVariantId, setSelectedVariantId] = useState(product.variants[0]?.id ?? '');
   const [justAdded, setJustAdded] = useState(false);
@@ -39,7 +39,7 @@ function CatalogProductCard({ product }: { product: Product }) {
 
   const handleBuyNow = () => {
     if (!selectedVariant || isOutOfStock) return;
-    addItem(product, selectedVariant, 1);
+    buyNow(product, selectedVariant, 1);
     router.push('/checkout');
   };
 
@@ -245,7 +245,7 @@ export function ProductsCatalogClient({
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortOption)}
               aria-label="সাজানোর ধরন"
-              className="h-10 rounded-xl border border-input bg-card px-3 text-sm font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              className="h-10 w-full rounded-xl border border-input bg-card px-3 text-sm font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:w-auto"
             >
               <option value="featured">ফিচার্ড ও কম্বো প্রথম</option>
               <option value="price-asc">কম থেকে বেশি দাম</option>
@@ -260,7 +260,7 @@ export function ProductsCatalogClient({
         <button
           type="button"
           onClick={() => setSelectedCategory('all')}
-          className={`rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors cursor-pointer ${
+          className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors sm:px-4 sm:py-1.5 sm:text-sm cursor-pointer ${
             selectedCategory === 'all'
               ? 'border-[#14532D] bg-[#14532D] text-white'
               : 'border-border bg-card text-foreground hover:border-[#65A30D]'
@@ -271,7 +271,7 @@ export function ProductsCatalogClient({
         <button
           type="button"
           onClick={() => setSelectedCategory('combo')}
-          className={`rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors cursor-pointer ${
+          className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors sm:px-4 sm:py-1.5 sm:text-sm cursor-pointer ${
             selectedCategory === 'combo'
               ? 'border-[#D99A00] bg-[#D99A00] text-white'
               : 'border-border bg-card text-foreground hover:border-[#D99A00]'
@@ -284,7 +284,7 @@ export function ProductsCatalogClient({
             key={cat.slug}
             type="button"
             onClick={() => setSelectedCategory(cat.slug)}
-            className={`rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors cursor-pointer ${
+            className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors sm:px-4 sm:py-1.5 sm:text-sm cursor-pointer ${
               selectedCategory === cat.slug
                 ? 'border-[#14532D] bg-[#14532D] text-white'
                 : 'border-border bg-card text-foreground hover:border-[#65A30D]'

@@ -60,11 +60,11 @@ export function Header() {
           ))}
         </nav>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <ThemeToggle />
           <Button
             onClick={() => openDrawer('header')}
-            className="relative bg-[#14532D] px-3 text-sm font-semibold text-white hover:bg-[#166534] sm:px-4 sm:text-base cursor-pointer"
+            className="relative bg-[#14532D] px-2.5 text-sm font-semibold text-white hover:bg-[#166534] sm:px-4 sm:text-base cursor-pointer"
           >
             <ShoppingBag className="mr-1.5 h-4 w-4" />
             <span>কার্ট</span>

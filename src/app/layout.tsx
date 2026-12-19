@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import { Geist_Mono, Hind_Siliguri, Plus_Jakarta_Sans } from 'next/font/google';
 import { TrackingScripts } from '@/components/analytics/tracking-scripts';
+import { ScrollManager } from '@/components/layout/scroll-manager';
 import { StorefrontRealtimeSync } from '@/components/realtime/storefront-realtime-sync';
 import { siteConfig } from '@/config/site';
 import { OrderProvider } from '@/context/order-context';
@@ -107,6 +109,9 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
         />
         <TrackingScripts />
         <StorefrontRealtimeSync />
+        <Suspense fallback={null}>
+          <ScrollManager />
+        </Suspense>
         <OrderProvider>{children}</OrderProvider>
       </body>
     </html>

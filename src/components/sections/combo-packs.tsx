@@ -14,7 +14,7 @@ import { formatBdt } from '@/lib/order';
 import { Product } from '@/types/product';
 
 export function ComboPacksSection({ combos }: { combos: Product[] }) {
-  const { addItem } = useOrder();
+  const { addItem, buyNow } = useOrder();
   const router = useRouter();
   const [addedId, setAddedId] = useState<string | null>(null);
 
@@ -27,7 +27,8 @@ export function ComboPacksSection({ combos }: { combos: Product[] }) {
   };
 
   const handleBuyNow = (combo: Product) => {
-    addItem(combo, combo.variants[0], 1);
+    if (!combo.variants[0]) return;
+    buyNow(combo, combo.variants[0], 1);
     router.push('/checkout');
   };
 

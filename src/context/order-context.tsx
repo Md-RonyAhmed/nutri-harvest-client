@@ -85,6 +85,7 @@ interface OrderContextValue {
   openDrawer: (source?: string) => void;
   closeDrawer: () => void;
   addItem: (product: Product, variant: ProductVariant, quantity?: number) => void;
+  buyNow: (product: Product, variant: ProductVariant, quantity?: number) => void;
   updateQuantity: (productId: string, variantId: string, delta: number) => void;
   removeItem: (productId: string, variantId: string) => void;
   clearCart: () => void;
@@ -144,6 +145,19 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
     trackEvent.addToCart(product.id, product.nameEn, variant.label, quantity, variant.price);
   }, []);
 
+  const buyNow = useCallback(
+    (product: Product, variant: ProductVariant, quantity = 1) => {
+      const prev = readCartSnapshot();
+      const alreadyInCart = prev.some(
+        (item) => item.productId === product.id && item.variantId === variant.id
+      );
+      if (!alreadyInCart) {
+        addItem(product, variant, quantity);
+      }
+    },
+    [addItem]
+  );
+
   const updateQuantity = useCallback((productId: string, variantId: string, delta: number) => {
     const prev = readCartSnapshot();
     const next = prev
@@ -178,11 +192,12 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
       openDrawer,
       closeDrawer,
       addItem,
+      buyNow,
       updateQuantity,
       removeItem,
       clearCart,
     }),
-    [items, totals, isDrawerOpen, openDrawer, closeDrawer, addItem, updateQuantity, removeItem, clearCart]
+    [items, totals, isDrawerOpen, openDrawer, closeDrawer, addItem, buyNow, updateQuantity, removeItem, clearCart]
   );
 
   return <OrderContext.Provider value={value}>{children}</OrderContext.Provider>;

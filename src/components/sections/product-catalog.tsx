@@ -14,7 +14,7 @@ import { formatBdt } from '@/lib/order';
 import { CategoryDoc, Product } from '@/types/product';
 
 function ProductCard({ product }: { product: Product }) {
-  const { addItem } = useOrder();
+  const { addItem, buyNow } = useOrder();
   const router = useRouter();
   const [selectedVariantId, setSelectedVariantId] = useState(product.variants[0]?.id ?? '');
   const [justAdded, setJustAdded] = useState(false);
@@ -32,7 +32,7 @@ function ProductCard({ product }: { product: Product }) {
 
   const handleBuyNow = () => {
     if (!selectedVariant) return;
-    addItem(product, selectedVariant, 1);
+    buyNow(product, selectedVariant, 1);
     router.push('/checkout');
   };
 

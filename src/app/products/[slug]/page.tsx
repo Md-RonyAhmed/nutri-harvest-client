@@ -4,7 +4,6 @@ import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { Footer } from '@/components/layout/footer';
 import { Header } from '@/components/layout/header';
-import { MobileStickyBar } from '@/components/layout/mobile-sticky-bar';
 import { OrderDrawer } from '@/components/order/order-drawer';
 import { ProductDetailClient } from '@/components/product/product-detail-client';
 import { ProductDetailSkeleton } from '@/components/product/product-detail-skeleton';
@@ -130,7 +129,6 @@ export default async function ProductDetailPage({
         </Suspense>
       </main>
       <Footer />
-      <MobileStickyBar />
       <OrderDrawer />
     </>
   );

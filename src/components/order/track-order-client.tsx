@@ -222,7 +222,7 @@ export function TrackOrderClient() {
           </p>
 
           {order.orderStatus !== 'CANCELLED' && order.orderStatus !== 'RETURNED' && (
-            <div className="grid grid-cols-5 gap-2 text-center">
+            <div className="grid grid-cols-2 gap-3 text-center sm:grid-cols-5 sm:gap-2">
               {TIMELINE_STEPS.map((step, idx) => {
                 const done = activeStepIdx >= idx || (order.orderStatus === 'CONTACTING' && idx === 0);
                 return (
@@ -265,7 +265,7 @@ export function TrackOrderClient() {
               ))}
             </ul>
 
-            <div className="flex items-center justify-between pt-2 text-base font-bold text-foreground">
+            <div className="flex flex-col gap-1.5 pt-2 text-base font-bold text-foreground sm:flex-row sm:items-center sm:justify-between">
               <span className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
                 <Truck className="h-4 w-4 text-[#65A30D]" />
                 <span>ডেলিভারি: {order.district} (ফ্রি)</span>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useSyncExternalStore } from 'react';
-import { Monitor, Moon, Sun } from 'lucide-react';
+import { Moon, Sun } from 'lucide-react';
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 
@@ -23,10 +23,46 @@ function getServerSnapshot(): ThemePreference {
   return 'system';
 }
 
+function readIsDarkSnapshot(): boolean {
+  if (typeof window === 'undefined') return false;
+  const pref = readThemeSnapshot();
+  if (pref === 'dark') return true;
+  if (pref === 'light') return false;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
+function getIsDarkServerSnapshot(): boolean {
+  return false;
+}
+
 function subscribeTheme(listener: () => void): () => void {
   themeListeners.add(listener);
+  if (typeof window === 'undefined') {
+    return () => {
+      themeListeners.delete(listener);
+    };
+  }
+
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  const onMediaChange = () => {
+    if (readThemeSnapshot() === 'system') {
+      resolveAndApply('system');
+      listener();
+    }
+  };
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === THEME_KEY) {
+      resolveAndApply(readThemeSnapshot());
+      listener();
+    }
+  };
+
+  mq.addEventListener('change', onMediaChange);
+  window.addEventListener('storage', onStorage);
   return () => {
     themeListeners.delete(listener);
+    mq.removeEventListener('change', onMediaChange);
+    window.removeEventListener('storage', onStorage);
   };
 }
 
@@ -49,46 +85,32 @@ function setThemePreference(next: ThemePreference) {
 
 export function ThemeToggle() {
   const pref = useSyncExternalStore(subscribeTheme, readThemeSnapshot, getServerSnapshot);
+  const isDark = useSyncExternalStore(subscribeTheme, readIsDarkSnapshot, getIsDarkServerSnapshot);
 
   useEffect(() => {
     resolveAndApply(pref);
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const onChange = () => {
-      if (readThemeSnapshot() === 'system') {
-        resolveAndApply('system');
-      }
-    };
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
   }, [pref]);
 
-  const cycleTheme = () => {
-    const next: ThemePreference =
-      pref === 'light' ? 'dark' : pref === 'dark' ? 'system' : 'light';
-    setThemePreference(next);
+  const toggleTheme = () => {
+    setThemePreference(isDark ? 'light' : 'dark');
   };
 
-  const label =
-    pref === 'dark'
-      ? 'Dark Mode (Switch to System)'
-      : pref === 'light'
-      ? 'Light Mode (Switch to Dark)'
-      : 'System Theme (Switch to Light)';
+  const label = isDark
+    ? 'ডার্ক মোড চালু আছে — লাইট মোডে যান'
+    : 'লাইট মোড চালু আছে — ডার্ক মোডে যান';
 
   return (
     <button
       type="button"
-      onClick={cycleTheme}
+      onClick={toggleTheme}
       aria-label={label}
-      title={label}
+      title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
       className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-secondary cursor-pointer"
     >
-      {pref === 'dark' ? (
-        <Moon className="h-4 w-4 text-[#4ADE80]" />
-      ) : pref === 'light' ? (
-        <Sun className="h-4 w-4 text-[#D99A00]" />
+      {isDark ? (
+        <Sun className="h-4 w-4 text-[#FBBF24]" />
       ) : (
-        <Monitor className="h-4 w-4 text-muted-foreground" />
+        <Moon className="h-4 w-4 text-[#14532D]" />
       )}
     </button>
   );

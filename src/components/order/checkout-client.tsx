@@ -154,7 +154,7 @@ export function CheckoutClient() {
         <p className="text-sm font-bold uppercase tracking-wider text-[#65A30D] dark:text-[#A3E635]">
           Checkout
         </p>
-        <h1 className="mt-1 text-3xl font-bold text-[#14532D] dark:text-[#4ADE80]">
+        <h1 className="mt-1 text-2xl font-bold text-[#14532D] dark:text-[#4ADE80] sm:text-3xl">
           অর্ডার সম্পন্ন করুন
         </h1>
         <p className="mt-1 text-sm text-muted-foreground sm:text-base">
@@ -162,12 +162,12 @@ export function CheckoutClient() {
         </p>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
+      <div className="grid gap-6 sm:gap-8 lg:grid-cols-12 lg:items-start">
         {/* Left: Customer Delivery Form */}
         <form
           onSubmit={handleSubmit}
           noValidate
-          className="space-y-5 rounded-2xl border border-border bg-card p-5 shadow-xs sm:p-7 lg:col-span-7"
+          className="min-w-0 space-y-5 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-7 lg:col-span-7"
         >
           <h2 className="text-xl font-bold text-foreground">ডেলিভারি ও যোগাযোগের তথ্য</h2>
 
@@ -431,7 +431,7 @@ export function CheckoutClient() {
         </form>
 
         {/* Right: Order Summary */}
-        <aside className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-xs sm:p-6 lg:col-span-5">
+        <aside className="min-w-0 space-y-4 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-6 lg:col-span-5">
           <h2 className="text-xl font-bold text-foreground">অর্ডার সামারি ({totalCount}টি পণ্য)</h2>
 
           <div className="divide-y divide-border">
@@ -475,7 +475,7 @@ export function CheckoutClient() {
                   </div>
                 </div>
 
-                <div className="flex flex-col items-end gap-1.5">
+                <div className="flex shrink-0 flex-col items-end gap-1.5">
                   <span className="text-sm font-bold text-foreground">
                     {item.unitPrice !== null ? formatBdt(item.unitPrice * item.quantity) : 'কনফার্মযোগ্য'}
                   </span>
@@ -504,9 +504,9 @@ export function CheckoutClient() {
               </span>
               <span className="font-bold">ফ্রি (৳০)</span>
             </div>
-            <div className="flex items-center justify-between border-t border-border pt-3 text-lg font-bold text-foreground">
+            <div className="flex items-center justify-between gap-2 border-t border-border pt-3 text-base font-bold text-foreground sm:text-lg">
               <span>সর্বমোট পরিশোধযোগ্য</span>
-              <span className="text-2xl text-[#14532D] dark:text-[#4ADE80]">{formatBdt(subtotal)}</span>
+              <span className="shrink-0 text-xl text-[#14532D] dark:text-[#4ADE80] sm:text-2xl">{formatBdt(subtotal)}</span>
             </div>
           </div>
         </aside>

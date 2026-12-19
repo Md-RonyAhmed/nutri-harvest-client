@@ -62,7 +62,7 @@ export function OrderReceiptClient({ order }: { order: OrderDoc }) {
           </div>
 
           <div className="overflow-x-auto rounded-xl border border-border">
-            <table className="w-full text-left text-sm">
+            <table className="w-full min-w-[460px] text-left text-sm sm:min-w-0">
               <thead className="border-b border-border bg-secondary/50 text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3">পণ্য</th>
@@ -114,7 +114,7 @@ export function OrderReceiptClient({ order }: { order: OrderDoc }) {
           </div>
         </div>
 
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-3 print:hidden">
+        <div className="mt-6 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:flex-wrap sm:items-center print:hidden">
           <Button
             type="button"
             variant="outline"

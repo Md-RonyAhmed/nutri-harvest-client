@@ -38,7 +38,7 @@ export function ProductDetailClient({
   product: Product;
   relatedProducts: Product[];
 }) {
-  const { addItem } = useOrder();
+  const { addItem, buyNow } = useOrder();
   const router = useRouter();
   const [selectedVariantId, setSelectedVariantId] = useState(product.variants[0]?.id ?? '');
   const [quantity, setQuantity] = useState(1);
@@ -109,7 +109,7 @@ export function ProductDetailClient({
 
   const handleBuyNow = () => {
     if (!selectedVariant || isOutOfStock) return;
-    addItem(product, selectedVariant, quantity);
+    buyNow(product, selectedVariant, quantity);
     router.push('/checkout');
   };
 
@@ -138,9 +138,9 @@ export function ProductDetailClient({
           <span>সব পণ্যে ফিরে যান</span>
         </Link>
 
-        <div className="grid gap-8 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-8 md:grid-cols-12">
+        <div className="grid gap-6 rounded-2xl border border-border bg-card p-4 shadow-xs sm:gap-8 sm:p-8 md:grid-cols-12">
           {/* Two-angle image gallery + zoom trigger */}
-          <div className="space-y-3 md:col-span-6">
+          <div className="min-w-0 space-y-3 md:col-span-6">
             <div className="group relative aspect-square w-full overflow-hidden rounded-2xl border border-border bg-muted/20">
               <button
                 type="button"
@@ -181,7 +181,7 @@ export function ProductDetailClient({
             </div>
 
             {galleryImages.length > 1 && (
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
                 {galleryImages.map((img, idx) => {
                   const isActive = idx === activeImageIndex;
                   return (
@@ -211,7 +211,7 @@ export function ProductDetailClient({
           </div>
 
           {/* Product Details & Actions */}
-          <div className="flex flex-col justify-between space-y-5 md:col-span-6">
+          <div className="flex min-w-0 flex-col justify-between space-y-5 md:col-span-6">
             <div className="space-y-4">
               <div>
                 <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -389,7 +389,7 @@ export function ProductDetailClient({
                 </Button>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 <ContactChannelButton
                   channel="whatsapp"
                   location="product_detail"
@@ -478,6 +478,52 @@ export function ProductDetailClient({
           </div>
         </div>
       )}
+
+      {/* Mobile Sticky Purchase Bar */}
+      <div
+        role="region"
+        aria-label="Quick Purchase Actions"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 px-3 py-2.5 shadow-[0_-4px_16px_rgba(20,83,45,0.08)] backdrop-blur-sm md:hidden"
+      >
+        <div className="mx-auto flex max-w-md items-center gap-2">
+          {selectedVariant && (
+            <div className="shrink-0 pr-1">
+              <p className="text-[11px] font-medium text-muted-foreground leading-none">মূল্য</p>
+              <p className="text-base font-bold text-[#14532D] dark:text-[#4ADE80] leading-tight">
+                {formatBdt(selectedVariant.price)}
+              </p>
+            </div>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isOutOfStock}
+            onClick={handleAddToCart}
+            className="h-10 flex-1 rounded-xl px-2.5 text-xs font-bold cursor-pointer"
+          >
+            {justAdded ? (
+              <>
+                <Check className="mr-1 h-4 w-4 text-[#65A30D]" />
+                <span>যোগ হয়েছে</span>
+              </>
+            ) : (
+              <>
+                <ShoppingBag className="mr-1 h-4 w-4" />
+                <span>কার্টে যোগ</span>
+              </>
+            )}
+          </Button>
+          <Button
+            type="button"
+            disabled={isOutOfStock}
+            onClick={handleBuyNow}
+            className="h-10 flex-1 rounded-xl bg-[#14532D] px-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#166534] cursor-pointer"
+          >
+            <ShoppingBag className="mr-1 h-4 w-4" />
+            <span>অর্ডার করুন</span>
+          </Button>
+        </div>
+      </div>
 
       {/* Image Lightbox Modal */}
       {lightboxOpen && (
