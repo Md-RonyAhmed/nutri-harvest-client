@@ -10,6 +10,7 @@ import { siteConfig } from '@/config/site';
 import { useOrder } from '@/context/order-context';
 
 const NAV_LINKS = [
+  { href: '/', label: 'হোম' },
   { href: '/products', label: 'সকল পণ্য' },
   { href: '/products?combo=true', label: 'কম্বো প্যাক' },
   { href: '/track-order', label: 'অর্ডার ট্র্যাক' },
@@ -18,7 +19,6 @@ const NAV_LINKS = [
 ];
 
 const MOBILE_NAV_LINKS = [
-  { href: '/', label: 'হোম' },
   ...NAV_LINKS,
   { href: '/#faq', label: 'প্রশ্নোত্তর' },
 ];

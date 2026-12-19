@@ -102,7 +102,10 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
           }}
         />
       </head>
-      <body className="min-h-full bg-background font-sans text-foreground flex flex-col">
+      <body
+        suppressHydrationWarning
+        className="min-h-full bg-background font-sans text-foreground flex flex-col"
+      >
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}

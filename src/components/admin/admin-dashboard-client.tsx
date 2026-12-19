@@ -93,6 +93,23 @@ function downloadCsv(filename: string, rows: string[][]) {
   URL.revokeObjectURL(url);
 }
 
+async function getResponseError(response: Response, fallback: string): Promise<string> {
+  try {
+    const data: unknown = await response.json();
+    if (
+      typeof data === 'object' &&
+      data !== null &&
+      'error' in data &&
+      typeof data.error === 'string'
+    ) {
+      return data.error;
+    }
+  } catch {
+    return fallback;
+  }
+  return fallback;
+}
+
 export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
   const router = useRouter();
   const [tab, setTab] = useState<AdminTab>('overview');
@@ -183,6 +200,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
       }
       const data = await res.json();
       if (res.ok) setOrders(data.orders || []);
+      else setError(data.error || 'অর্ডার তালিকা লোড করতে সমস্যা হয়েছে।');
     } catch {
       setError('অর্ডার তালিকা লোড করতে সমস্যা হয়েছে।');
     }
@@ -191,26 +209,38 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
   const loadProducts = useCallback(async () => {
     try {
       const res = await fetch('/api/admin/products');
+      if (res.status === 401) {
+        router.push('/admin/login');
+        return;
+      }
       if (res.ok) {
         const data = await res.json();
         setProducts(data.products || []);
+      } else {
+        setError(await getResponseError(res, 'পণ্য তালিকা লোড করতে সমস্যা হয়েছে।'));
       }
     } catch {
       setError('পণ্য তালিকা লোড করতে সমস্যা হয়েছে।');
     }
-  }, []);
+  }, [router]);
 
   const loadCategories = useCallback(async () => {
     try {
       const res = await fetch('/api/admin/categories');
+      if (res.status === 401) {
+        router.push('/admin/login');
+        return;
+      }
       if (res.ok) {
         const data = await res.json();
         setCategories(data.categories || []);
+      } else {
+        setError(await getResponseError(res, 'ক্যাটাগরি লোড করতে সমস্যা হয়েছে।'));
       }
     } catch {
       setError('ক্যাটাগরি লোড করতে সমস্যা হয়েছে।');
     }
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     let active = true;
@@ -257,9 +287,17 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
   }, [loadDashboard, loadOrders, loadProducts, loadCategories]);
 
   const handleLogout = async () => {
-    await fetch('/api/admin/auth/logout', { method: 'POST' });
-    router.push('/admin/login');
-    router.refresh();
+    try {
+      const response = await fetch('/api/admin/auth/logout', { method: 'POST' });
+      if (!response.ok) {
+        setError(await getResponseError(response, 'লগআউট করতে সমস্যা হয়েছে।'));
+        return;
+      }
+      router.push('/admin/login');
+      router.refresh();
+    } catch {
+      setError('লগআউট করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');
+    }
   };
 
   const openOrderModal = (order: OrderDoc) => {
@@ -290,6 +328,8 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
       } else {
         setError(data.error || 'অর্ডার আপডেট ব্যর্থ হয়েছে।');
       }
+    } catch {
+      setError('অর্ডার আপডেট করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');
     } finally {
       setSavingOrder(false);
     }
@@ -297,14 +337,20 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
 
   const handleQuickStockAdjust = async (product: Product, delta: number) => {
     const nextStock = Math.max(0, (product.stockQuantity ?? 50) + delta);
-    const res = await fetch(`/api/admin/products/${encodeURIComponent(product.id)}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ stockQuantity: nextStock }),
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch(`/api/admin/products/${encodeURIComponent(product.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ stockQuantity: nextStock }),
+      });
+      if (!res.ok) {
+        setError(await getResponseError(res, 'স্টক আপডেট করতে সমস্যা হয়েছে।'));
+        return;
+      }
       showToast(`${product.nameBn} — স্টক ${nextStock} আপডেট হয়েছে`);
       await Promise.all([loadProducts(), loadDashboard()]);
+    } catch {
+      setError('স্টক আপডেট করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');
     }
   };
 
@@ -448,6 +494,8 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
       setEditingProduct(null);
       showToast(isNewProduct ? 'নতুন পণ্য যোগ হয়েছে' : 'পণ্য আপডেট হয়েছে');
       await Promise.all([loadProducts(), loadDashboard()]);
+    } catch {
+      setError('পণ্য সংরক্ষণ করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');
     } finally {
       setSavingProduct(false);
     }
@@ -455,38 +503,56 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
 
   const handleDeleteProduct = async (id: string) => {
     if (!confirm('আপনি কি নিশ্চিতভাবে এই পণ্যটি মুছতে চান?')) return;
-    const res = await fetch(`/api/admin/products/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch(`/api/admin/products/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        setError(await getResponseError(res, 'পণ্য মুছতে সমস্যা হয়েছে।'));
+        return;
+      }
       showToast('পণ্য মুছে ফেলা হয়েছে');
       await Promise.all([loadProducts(), loadDashboard()]);
+    } catch {
+      setError('পণ্য মুছতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');
     }
   };
 
   const handleAddCategory = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newCatBn.trim()) return;
-    const res = await fetch('/api/admin/categories', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ labelBn: newCatBn.trim(), labelEn: newCatEn.trim() }),
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch('/api/admin/categories', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ labelBn: newCatBn.trim(), labelEn: newCatEn.trim() }),
+      });
+      if (!res.ok) {
+        setError(await getResponseError(res, 'ক্যাটাগরি যোগ করতে সমস্যা হয়েছে।'));
+        return;
+      }
       setNewCatBn('');
       setNewCatEn('');
       showToast('ক্যাটাগরি যোগ হয়েছে');
       await loadCategories();
+    } catch {
+      setError('ক্যাটাগরি যোগ করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');
     }
   };
 
   const handleDeleteCategory = async (id: string) => {
-    const res = await fetch(`/api/admin/categories/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch(`/api/admin/categories/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        setError(await getResponseError(res, 'ক্যাটাগরি মুছতে সমস্যা হয়েছে।'));
+        return;
+      }
       showToast('ক্যাটাগরি মুছে ফেলা হয়েছে');
       await loadCategories();
+    } catch {
+      setError('ক্যাটাগরি মুছতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');
     }
   };
 
@@ -539,7 +605,9 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => void Promise.all([loadDashboard(), loadOrders(), loadProducts()])}
+              onClick={() =>
+                void Promise.all([loadDashboard(), loadOrders(), loadProducts(), loadCategories()])
+              }
               className="h-9 gap-1.5 text-xs cursor-pointer"
             >
               <RefreshCw className="h-3.5 w-3.5" />

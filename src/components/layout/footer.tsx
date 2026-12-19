@@ -42,6 +42,11 @@ export function Footer() {
             </h3>
             <ul className="space-y-2 text-base text-[#FAF8EF]/85">
               <li>
+                <Link href="/" className="hover:text-white hover:underline">
+                  হোম
+                </Link>
+              </li>
+              <li>
                 <Link href="/products?combo=true" className="hover:text-white hover:underline">
                   নিউট্রিশন ও কম্বো প্যাক
                 </Link>
