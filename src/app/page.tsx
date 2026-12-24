@@ -27,10 +27,10 @@ async function HomeCatalogContent() {
 
   return (
     <>
-      <div className="order-1 md:order-3">
+      <div>
         <ComboPacksSection combos={combos} />
       </div>
-      <div className="order-2 md:order-4">
+      <div>
         <ProductCatalog products={products} categories={categories} />
       </div>
     </>
@@ -41,16 +41,16 @@ export default function HomePage() {
   return (
     <>
       <Header />
-      <main className="flex flex-1 flex-col">
-        <div className="order-3 md:order-1">
+      <main id="main-content" tabIndex={-1} className="scroll-mt-20 flex flex-1 flex-col">
+        <div>
           <HeroSection />
         </div>
-        <div className="order-4 md:order-2">
+        <div>
           <TrustStrip />
         </div>
         <Suspense
           fallback={
-            <div className="order-1 md:order-3 mx-auto w-full max-w-[1440px] px-4 py-12 sm:px-6 lg:px-8 space-y-6">
+            <div className="mx-auto w-full max-w-[1440px] space-y-6 px-4 py-12 sm:px-6 lg:px-8">
               <Skeleton className="h-8 w-64" />
               <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
                 {[1, 2, 3, 4].map((n) => (
@@ -70,22 +70,22 @@ export default function HomePage() {
         >
           <HomeCatalogContent />
         </Suspense>
-        <div className="order-5">
+        <div>
           <WhyNutriHarvestSection />
         </div>
-        <div className="order-6">
+        <div>
           <DeliveryInfoSection />
         </div>
-        <div className="order-7">
+        <div>
           <ReturnPolicySection />
         </div>
-        <div className="order-8">
+        <div>
           <ReviewsSection />
         </div>
-        <div className="order-9">
+        <div>
           <FaqSection />
         </div>
-        <div className="order-10">
+        <div>
           <FinalCtaSection />
         </div>
       </main>

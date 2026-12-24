@@ -6,11 +6,14 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, Lock } from 'lucide-react';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
+import { LanguageToggle } from '@/components/layout/language-toggle';
+import { useLanguage } from '@/context/language-context';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 export default function AdminLoginPage() {
+  const { language, t } = useLanguage();
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -29,21 +32,26 @@ export default function AdminLoginPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || 'লগইন ব্যর্থ হয়েছে।');
+        setError(
+          language === 'en' && typeof data.error === 'string' && /[\u0980-\u09FF]/.test(data.error)
+            ? 'Sign-in failed. Please check your credentials and try again.'
+            : data.error || t('লগইন ব্যর্থ হয়েছে।', 'Sign-in failed.')
+        );
         setLoading(false);
         return;
       }
       router.push('/admin');
       router.refresh();
     } catch {
-      setError('নেটওয়ার্ক সমস্যা হয়েছে। আবার চেষ্টা করুন।');
+      setError(t('নেটওয়ার্ক সমস্যা হয়েছে। আবার চেষ্টা করুন।', 'A network error occurred. Please try again.'));
       setLoading(false);
     }
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4 py-12">
-      <div className="absolute top-4 right-4">
+    <main id="main-content" tabIndex={-1} className="flex min-h-screen flex-col items-center justify-center bg-background px-4 py-12">
+      <div className="absolute top-4 right-4 flex items-center gap-2">
+        <LanguageToggle />
         <ThemeToggle />
       </div>
 
@@ -62,7 +70,7 @@ export default function AdminLoginPage() {
             NutriHarvest Admin
           </h1>
           <p className="text-sm text-muted-foreground">
-            অ্যাডমিন ড্যাশবোর্ডে প্রবেশ করতে লগইন করুন
+            {t('অ্যাডমিন ড্যাশবোর্ডে প্রবেশ করতে লগইন করুন', 'Sign in to access the admin dashboard')}
           </p>
         </div>
 
@@ -75,7 +83,7 @@ export default function AdminLoginPage() {
           )}
 
           <div className="space-y-1.5">
-            <Label htmlFor="admin-email">ইমেইল</Label>
+            <Label htmlFor="admin-email">{t('ইমেইল', 'Email')}</Label>
             <Input
               id="admin-email"
               type="email"
@@ -88,7 +96,7 @@ export default function AdminLoginPage() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="admin-password">পাসওয়ার্ড</Label>
+            <Label htmlFor="admin-password">{t('পাসওয়ার্ড', 'Password')}</Label>
             <Input
               id="admin-password"
               type="password"
@@ -106,16 +114,16 @@ export default function AdminLoginPage() {
             className="h-11 w-full rounded-xl bg-[#14532D] text-base font-semibold text-white hover:bg-[#166534] cursor-pointer"
           >
             <Lock className="mr-2 h-4 w-4" />
-            <span>{loading ? 'যাচাই হচ্ছে...' : 'লগইন করুন'}</span>
+            <span>{loading ? t('যাচাই হচ্ছে...', 'Signing in...') : t('লগইন করুন', 'Sign in')}</span>
           </Button>
         </form>
 
         <div className="text-center">
           <Link href="/" className="text-sm text-muted-foreground hover:text-foreground hover:underline">
-            ← ওয়েবসাইটে ফিরে যান
+            ← {t('ওয়েবসাইটে ফিরে যান', 'Back to website')}
           </Link>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from 'react';
 import { Moon, Sun } from 'lucide-react';
+import { useLanguage } from '@/context/language-context';
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 
@@ -84,6 +85,7 @@ function setThemePreference(next: ThemePreference) {
 }
 
 export function ThemeToggle() {
+  const { t } = useLanguage();
   const pref = useSyncExternalStore(subscribeTheme, readThemeSnapshot, getServerSnapshot);
   const isDark = useSyncExternalStore(subscribeTheme, readIsDarkSnapshot, getIsDarkServerSnapshot);
 
@@ -96,8 +98,8 @@ export function ThemeToggle() {
   };
 
   const label = isDark
-    ? 'ডার্ক মোড চালু আছে — লাইট মোডে যান'
-    : 'লাইট মোড চালু আছে — ডার্ক মোডে যান';
+    ? t('ডার্ক মোড চালু আছে — লাইট মোডে যান', 'Dark mode is on — switch to light mode')
+    : t('লাইট মোড চালু আছে — ডার্ক মোডে যান', 'Light mode is on — switch to dark mode');
 
   return (
     <button
@@ -105,7 +107,7 @@ export function ThemeToggle() {
       onClick={toggleTheme}
       aria-label={label}
       title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-secondary cursor-pointer"
+      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-secondary cursor-pointer max-[380px]:h-8 max-[380px]:w-8"
     >
       {isDark ? (
         <Sun className="h-4 w-4 text-[#FBBF24]" />

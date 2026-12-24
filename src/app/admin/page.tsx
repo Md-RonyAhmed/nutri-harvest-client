@@ -23,8 +23,8 @@ export default function AdminPage() {
   return (
     <Suspense
       fallback={
-        <main className="flex min-h-screen items-center justify-center bg-background px-4 text-foreground">
-          <p role="status">অ্যাডমিন সেশন যাচাই হচ্ছে...</p>
+        <main id="main-content" tabIndex={-1} className="flex min-h-screen items-center justify-center bg-background px-4 text-foreground">
+          <p role="status">Checking admin session…</p>
         </main>
       }
     >

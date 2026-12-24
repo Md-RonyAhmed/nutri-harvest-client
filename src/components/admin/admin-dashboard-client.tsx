@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -9,13 +9,17 @@ import {
   BarChart3,
   CheckCircle2,
   ClipboardList,
+  ClipboardX,
   Download,
+  Eye,
   ExternalLink,
+  FilePenLine,
   FolderTree,
   LayoutDashboard,
   LogOut,
   MapPin,
   Minus,
+  MousePointerClick,
   Package,
   Phone,
   Plus,
@@ -35,6 +39,8 @@ import {
   RevenueTrendChart,
 } from '@/components/admin/admin-charts';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
+import { LanguageToggle } from '@/components/layout/language-toggle';
+import { useLanguage } from '@/context/language-context';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -42,21 +48,27 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { getMediaUrl } from '@/lib/media';
 import { formatBdt } from '@/lib/order';
+import { BD_DISTRICTS } from '@/data/districts';
 import { connectRealtime } from '@/lib/realtime-client';
 import {
   AuditLogItem,
+  AbandonedCheckoutContact,
   CustomerInsightItem,
   DailyMetricPoint,
   DashboardStats,
   DistrictInsightItem,
   ProductPerformanceItem,
   StatusBreakdownItem,
+  StorefrontAnalyticsStats,
 } from '@/types/admin';
 import { OrderDoc, OrderStatus, VerificationStatus } from '@/types/order';
 import { CategoryDoc, Product } from '@/types/product';
+import { getDistrictLabel } from '@/data/districts';
+import { getCategoryLabel } from '@/data/category-labels';
 
 type AdminTab = 'overview' | 'orders' | 'analytics' | 'products' | 'categories' | 'audit';
 type InventoryFilter = 'all' | 'combos' | 'low' | 'out';
+type FollowUpOrderItemDraft = { productId: string; variantId: string; quantity: number };
 
 const ORDER_STATUSES: OrderStatus[] = [
   'PENDING',
@@ -111,14 +123,42 @@ async function getResponseError(response: Response, fallback: string): Promise<s
 }
 
 export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
+  const { language, t } = useLanguage();
+  const [error, setErrorState] = useState<string | null>(null);
+  const setError = useCallback(
+    (message: string | null) => {
+      if (language === 'en' && message && /[\u0980-\u09FF]/.test(message)) {
+        setErrorState('Something went wrong. Please try again.');
+        return;
+      }
+      setErrorState(message);
+    },
+    [language]
+  );
   const router = useRouter();
   const [tab, setTab] = useState<AdminTab>('overview');
-  const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [socketConnected, setSocketConnected] = useState(false);
 
   // Overview & Analytics
   const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [storefrontAnalytics, setStorefrontAnalytics] = useState<StorefrontAnalyticsStats>({
+    visitorSessions: 0,
+    pageViews: 0,
+    addToCartActions: 0,
+    checkoutFormStarts: 0,
+    unsubmittedCheckouts: 0,
+  });
+  const [abandonedCheckoutContacts, setAbandonedCheckoutContacts] = useState<
+    AbandonedCheckoutContact[]
+  >([]);
+  const [followUpOrderContact, setFollowUpOrderContact] =
+    useState<AbandonedCheckoutContact | null>(null);
+  const [followUpOrderItems, setFollowUpOrderItems] = useState<FollowUpOrderItemDraft[]>([]);
+  const [followUpOrderDistrict, setFollowUpOrderDistrict] = useState(BD_DISTRICTS[0]);
+  const [followUpOrderAddress, setFollowUpOrderAddress] = useState('');
+  const [creatingFollowUpOrder, setCreatingFollowUpOrder] = useState(false);
+  const followUpOrderIdempotencyKey = useRef<string | null>(null);
   const [dailySeries, setDailySeries] = useState<DailyMetricPoint[]>([]);
   const [statusBreakdown, setStatusBreakdown] = useState<StatusBreakdownItem[]>([]);
   const [topProducts, setTopProducts] = useState<ProductPerformanceItem[]>([]);
@@ -168,10 +208,12 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
       }
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || 'Failed to load dashboard');
+        setError(data.error || t('ড্যাশবোর্ড লোড করতে সমস্যা হয়েছে।', 'Failed to load dashboard.'));
         return;
       }
       setStats(data.stats);
+      setStorefrontAnalytics(data.storefrontAnalytics);
+      setAbandonedCheckoutContacts(data.abandonedCheckoutContacts || []);
       setDailySeries(data.dailySeries || []);
       setStatusBreakdown(data.statusBreakdown || []);
       setTopProducts(data.topProducts || []);
@@ -182,9 +224,9 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
       setAuditLogs(data.auditLogs || []);
       setError(null);
     } catch {
-      setError('ড্যাশবোর্ড লোড করতে সমস্যা হয়েছে।');
+      setError(t('ড্যাশবোর্ড লোড করতে সমস্যা হয়েছে।', 'Failed to load dashboard.'));
     }
-  }, [router]);
+  }, [router, setError, t]);
 
   const loadOrders = useCallback(async () => {
     try {
@@ -200,11 +242,11 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
       }
       const data = await res.json();
       if (res.ok) setOrders(data.orders || []);
-      else setError(data.error || 'অর্ডার তালিকা লোড করতে সমস্যা হয়েছে।');
+      else setError(data.error || t('অর্ডার তালিকা লোড করতে সমস্যা হয়েছে।', 'Failed to load orders.'));
     } catch {
-      setError('অর্ডার তালিকা লোড করতে সমস্যা হয়েছে।');
+      setError(t('অর্ডার তালিকা লোড করতে সমস্যা হয়েছে।', 'Failed to load orders.'));
     }
-  }, [dateFrom, dateTo, orderSearch, orderStatusFilter, router]);
+  }, [dateFrom, dateTo, orderSearch, orderStatusFilter, router, setError, t]);
 
   const loadProducts = useCallback(async () => {
     try {
@@ -217,12 +259,12 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
         const data = await res.json();
         setProducts(data.products || []);
       } else {
-        setError(await getResponseError(res, 'পণ্য তালিকা লোড করতে সমস্যা হয়েছে।'));
+        setError(await getResponseError(res, t('পণ্য তালিকা লোড করতে সমস্যা হয়েছে।', 'Failed to load products.')));
       }
     } catch {
-      setError('পণ্য তালিকা লোড করতে সমস্যা হয়েছে।');
+      setError(t('পণ্য তালিকা লোড করতে সমস্যা হয়েছে।', 'Failed to load products.'));
     }
-  }, [router]);
+  }, [router, setError, t]);
 
   const loadCategories = useCallback(async () => {
     try {
@@ -235,12 +277,12 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
         const data = await res.json();
         setCategories(data.categories || []);
       } else {
-        setError(await getResponseError(res, 'ক্যাটাগরি লোড করতে সমস্যা হয়েছে।'));
+        setError(await getResponseError(res, t('ক্যাটাগরি লোড করতে সমস্যা হয়েছে।', 'Failed to load categories.')));
       }
     } catch {
-      setError('ক্যাটাগরি লোড করতে সমস্যা হয়েছে।');
+      setError(t('ক্যাটাগরি লোড করতে সমস্যা হয়েছে।', 'Failed to load categories.'));
     }
-  }, [router]);
+  }, [router, setError, t]);
 
   useEffect(() => {
     let active = true;
@@ -252,7 +294,18 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
     return () => {
       active = false;
     };
-  }, [loadDashboard, loadOrders, loadProducts, loadCategories]);
+  }, [language, t, loadDashboard, loadOrders, loadProducts, loadCategories]);
+
+  useEffect(() => {
+    const refreshDashboardWhenVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void loadDashboard();
+      }
+    };
+    document.addEventListener('visibilitychange', refreshDashboardWhenVisible);
+    return () =>
+      document.removeEventListener('visibilitychange', refreshDashboardWhenVisible);
+  }, [loadDashboard]);
 
   useEffect(() => {
     return connectRealtime({
@@ -266,8 +319,9 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
       onEvent: ({ event, payload }) => {
         if (event === 'order:created') {
           showToast(
-            `নতুন অর্ডার এসেছে: ${String(payload.orderId || '')} (${formatBdt(
-              typeof payload.totalAmount === 'number' ? payload.totalAmount : 0
+            `${t('নতুন অর্ডার এসেছে:', 'New order received:')} ${String(payload.orderId || '')} (${formatBdt(
+              typeof payload.totalAmount === 'number' ? payload.totalAmount : 0,
+              language
             )})`
           );
           void Promise.all([loadDashboard(), loadOrders(), loadProducts()]);
@@ -284,19 +338,19 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
         }
       },
     });
-  }, [loadDashboard, loadOrders, loadProducts, loadCategories]);
+  }, [language, t, loadDashboard, loadOrders, loadProducts, loadCategories]);
 
   const handleLogout = async () => {
     try {
       const response = await fetch('/api/admin/auth/logout', { method: 'POST' });
       if (!response.ok) {
-        setError(await getResponseError(response, 'লগআউট করতে সমস্যা হয়েছে।'));
+        setError(await getResponseError(response, t('লগআউট করতে সমস্যা হয়েছে।', 'Failed to log out.')));
         return;
       }
       router.push('/admin/login');
       router.refresh();
     } catch {
-      setError('লগআউট করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');
+      setError(t('লগআউট করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।', 'Failed to log out. Please try again.'));
     }
   };
 
@@ -305,6 +359,88 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
     setEditOrderStatus(order.orderStatus);
     setEditVerifStatus(order.verificationStatus);
     setEditInternalNotes(order.internalNotes || '');
+  };
+
+  const openFollowUpOrderForm = (contact: AbandonedCheckoutContact) => {
+    const firstProduct = products.find(
+      (product) =>
+        product.isActive !== false &&
+        product.variants.some((variant) => variant.price !== null && variant.price > 0)
+    );
+    const firstVariant = firstProduct?.variants.find(
+      (variant) => variant.price !== null && variant.price > 0
+    );
+    followUpOrderIdempotencyKey.current = crypto.randomUUID();
+    setFollowUpOrderContact(contact);
+    setFollowUpOrderItems([
+      {
+        productId: firstProduct?.id ?? '',
+        variantId: firstVariant?.id ?? '',
+        quantity: 1,
+      },
+    ]);
+    setFollowUpOrderDistrict(BD_DISTRICTS[0]);
+    setFollowUpOrderAddress('');
+  };
+
+  const handleCreateFollowUpOrder = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!followUpOrderContact || creatingFollowUpOrder) return;
+
+    const items = followUpOrderItems.filter(
+      (item) => item.productId && item.variantId && Number.isInteger(item.quantity)
+    );
+    if (items.length === 0 || !followUpOrderIdempotencyKey.current) {
+      setError(t('কমপক্ষে একটি পণ্য নির্বাচন করুন।', 'Select at least one product.'));
+      return;
+    }
+
+    setCreatingFollowUpOrder(true);
+    try {
+      const response = await fetch('/api/admin/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          visitorId: followUpOrderContact.visitorId,
+          idempotencyKey: followUpOrderIdempotencyKey.current,
+          customerName: followUpOrderContact.name,
+          phone: followUpOrderContact.phone,
+          district: followUpOrderDistrict,
+          address: followUpOrderAddress,
+          items,
+        }),
+      });
+      if (response.status === 401) {
+        router.push('/admin/login');
+        return;
+      }
+      if (!response.ok) {
+        setError(await getResponseError(response, t('অর্ডার তৈরি করা যায়নি।', 'Could not create order.')));
+        return;
+      }
+      const data = (await response.json()) as { order: OrderDoc };
+      setAbandonedCheckoutContacts((current) =>
+        current.filter((entry) => entry.visitorId !== followUpOrderContact.visitorId)
+      );
+      setFollowUpOrderContact(null);
+      followUpOrderIdempotencyKey.current = null;
+      setOrderStatusFilter('ALL');
+      setOrderSearch('');
+      setTab('orders');
+      openOrderModal(data.order);
+      showToast(
+        `${t('নিশ্চিত অর্ডার তৈরি হয়েছে:', 'Confirmed order created:')} ${data.order.orderId}`
+      );
+      await loadDashboard();
+    } catch (createError) {
+      setError(
+        createError instanceof Error
+          ? createError.message
+          : t('অর্ডার তৈরি করা যায়নি।', 'Could not create order.')
+      );
+    } finally {
+      setCreatingFollowUpOrder(false);
+    }
   };
 
   const handleSaveOrder = async () => {
@@ -323,13 +459,13 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
       const data = await res.json();
       if (res.ok && data.order) {
         setSelectedOrder(data.order);
-        showToast(`অর্ডার ${data.order.orderId} আপডেট হয়েছে`);
+        showToast(`${t('অর্ডার', 'Order')} ${data.order.orderId} ${t('আপডেট হয়েছে', 'updated')}`);
         await Promise.all([loadOrders(), loadDashboard()]);
       } else {
-        setError(data.error || 'অর্ডার আপডেট ব্যর্থ হয়েছে।');
+        setError(data.error || t('অর্ডার আপডেট ব্যর্থ হয়েছে।', 'Failed to update the order.'));
       }
     } catch {
-      setError('অর্ডার আপডেট করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');
+      setError(t('অর্ডার আপডেট করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।', 'Failed to update the order. Please try again.'));
     } finally {
       setSavingOrder(false);
     }
@@ -344,13 +480,17 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
         body: JSON.stringify({ stockQuantity: nextStock }),
       });
       if (!res.ok) {
-        setError(await getResponseError(res, 'স্টক আপডেট করতে সমস্যা হয়েছে।'));
+        setError(await getResponseError(res, t('স্টক আপডেট করতে সমস্যা হয়েছে।', 'Failed to update stock.')));
         return;
       }
-      showToast(`${product.nameBn} — স্টক ${nextStock} আপডেট হয়েছে`);
+      showToast(
+        language === 'bn'
+          ? `${product.nameBn} — স্টক ${nextStock} আপডেট হয়েছে`
+          : `${product.nameEn} — stock updated to ${nextStock}`
+      );
       await Promise.all([loadProducts(), loadDashboard()]);
     } catch {
-      setError('স্টক আপডেট করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');
+      setError(t('স্টক আপডেট করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।', 'Failed to update stock. Please try again.'));
     }
   };
 
@@ -390,7 +530,9 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
   const handleExportSalesReportCsv = () => {
     const header = ['Product', 'Units Sold', 'Orders', 'Revenue BDT'];
     const rows = topProducts.map((p) => [
-      p.nameBn,
+      language === 'bn'
+        ? p.nameBn
+        : products.find((product) => product.id === p.productId)?.nameEn || 'Product',
       String(p.unitsSold),
       String(p.orderCount),
       String(p.revenue),
@@ -408,7 +550,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
       const signRes = await fetch('/api/admin/upload/sign', { method: 'POST' });
       const signData = await signRes.json();
       if (!signRes.ok) {
-        setError(signData.error || 'Cloudinary আপলোড কনফিগার করা নেই।');
+        setError(signData.error || t('Cloudinary আপলোড কনফিগার করা নেই।', 'Cloudinary upload is not configured.'));
         return;
       }
 
@@ -425,7 +567,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
       });
       const uploadData = await uploadRes.json();
       if (!uploadRes.ok || !uploadData.secure_url) {
-        setError('Cloudinary-তে ছবি আপলোড ব্যর্থ হয়েছে।');
+        setError(t('Cloudinary-তে ছবি আপলোড ব্যর্থ হয়েছে।', 'Failed to upload the image to Cloudinary.'));
         return;
       }
 
@@ -444,7 +586,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
             };
       });
     } catch {
-      setError('ছবি আপলোডের সময় নেটওয়ার্ক সমস্যা হয়েছে।');
+      setError(t('ছবি আপলোডের সময় নেটওয়ার্ক সমস্যা হয়েছে।', 'A network error occurred while uploading the image.'));
     } finally {
       setUploadingSlot(null);
     }
@@ -488,33 +630,37 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || 'পণ্য সংরক্ষণ ব্যর্থ হয়েছে।');
+        setError(data.error || t('পণ্য সংরক্ষণ ব্যর্থ হয়েছে।', 'Failed to save the product.'));
         return;
       }
       setEditingProduct(null);
-      showToast(isNewProduct ? 'নতুন পণ্য যোগ হয়েছে' : 'পণ্য আপডেট হয়েছে');
+      showToast(
+        isNewProduct
+          ? t('নতুন পণ্য যোগ হয়েছে', 'Product added.')
+          : t('পণ্য আপডেট হয়েছে', 'Product updated.')
+      );
       await Promise.all([loadProducts(), loadDashboard()]);
     } catch {
-      setError('পণ্য সংরক্ষণ করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');
+      setError(t('পণ্য সংরক্ষণ করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।', 'Failed to save the product. Please try again.'));
     } finally {
       setSavingProduct(false);
     }
   };
 
   const handleDeleteProduct = async (id: string) => {
-    if (!confirm('আপনি কি নিশ্চিতভাবে এই পণ্যটি মুছতে চান?')) return;
+    if (!confirm(t('আপনি কি নিশ্চিতভাবে এই পণ্যটি মুছতে চান?', 'Are you sure you want to delete this product?'))) return;
     try {
       const res = await fetch(`/api/admin/products/${encodeURIComponent(id)}`, {
         method: 'DELETE',
       });
       if (!res.ok) {
-        setError(await getResponseError(res, 'পণ্য মুছতে সমস্যা হয়েছে।'));
+        setError(await getResponseError(res, t('পণ্য মুছতে সমস্যা হয়েছে।', 'Failed to delete the product.')));
         return;
       }
-      showToast('পণ্য মুছে ফেলা হয়েছে');
+      showToast(t('পণ্য মুছে ফেলা হয়েছে', 'Product deleted.'));
       await Promise.all([loadProducts(), loadDashboard()]);
     } catch {
-      setError('পণ্য মুছতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');
+      setError(t('পণ্য মুছতে সমস্যা হয়েছে। আবার চেষ্টা করুন।', 'Failed to delete the product. Please try again.'));
     }
   };
 
@@ -528,15 +674,15 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
         body: JSON.stringify({ labelBn: newCatBn.trim(), labelEn: newCatEn.trim() }),
       });
       if (!res.ok) {
-        setError(await getResponseError(res, 'ক্যাটাগরি যোগ করতে সমস্যা হয়েছে।'));
+        setError(await getResponseError(res, t('ক্যাটাগরি যোগ করতে সমস্যা হয়েছে।', 'Failed to add the category.')));
         return;
       }
       setNewCatBn('');
       setNewCatEn('');
-      showToast('ক্যাটাগরি যোগ হয়েছে');
+      showToast(t('ক্যাটাগরি যোগ হয়েছে', 'Category added.'));
       await loadCategories();
     } catch {
-      setError('ক্যাটাগরি যোগ করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');
+      setError(t('ক্যাটাগরি যোগ করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।', 'Failed to add the category. Please try again.'));
     }
   };
 
@@ -546,13 +692,13 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
         method: 'DELETE',
       });
       if (!res.ok) {
-        setError(await getResponseError(res, 'ক্যাটাগরি মুছতে সমস্যা হয়েছে।'));
+        setError(await getResponseError(res, t('ক্যাটাগরি মুছতে সমস্যা হয়েছে।', 'Failed to delete the category.')));
         return;
       }
-      showToast('ক্যাটাগরি মুছে ফেলা হয়েছে');
+      showToast(t('ক্যাটাগরি মুছে ফেলা হয়েছে', 'Category deleted.'));
       await loadCategories();
     } catch {
-      setError('ক্যাটাগরি মুছতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');
+      setError(t('ক্যাটাগরি মুছতে সমস্যা হয়েছে। আবার চেষ্টা করুন।', 'Failed to delete the category. Please try again.'));
     }
   };
 
@@ -611,8 +757,9 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
               className="h-9 gap-1.5 text-xs cursor-pointer"
             >
               <RefreshCw className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">রিফ্রেশ</span>
+              <span className="hidden sm:inline">{t('রিফ্রেশ', 'Refresh')}</span>
             </Button>
+            <LanguageToggle />
             <ThemeToggle />
             <Link
               href="/"
@@ -620,7 +767,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
               className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-semibold hover:bg-secondary"
             >
               <ExternalLink className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">স্টোর</span>
+              <span className="hidden sm:inline">{t('স্টোর', 'Store')}</span>
             </Link>
             <Button
               type="button"
@@ -629,43 +776,47 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
               className="h-9 gap-1.5 text-xs font-semibold text-destructive cursor-pointer"
             >
               <LogOut className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">লগআউট</span>
+              <span className="hidden sm:inline">{t('লগআউট', 'Log out')}</span>
             </Button>
           </div>
         </div>
 
-        {/* Navigation Tabs */}
-        <div className="mx-auto flex max-w-[1440px] gap-1 overflow-x-auto px-4 pb-2 sm:px-6">
-          {[
-            { id: 'overview', label: 'ওভারভিউ', icon: LayoutDashboard },
-            { id: 'orders', label: `অর্ডার (${stats?.totalOrders ?? 0})`, icon: ShoppingCart },
-            { id: 'analytics', label: 'সেলস ও রিপোর্ট', icon: BarChart3 },
-            { id: 'products', label: `ইনভেন্টরি ও পণ্য (${products.length})`, icon: Package },
-            { id: 'categories', label: 'ক্যাটাগরি', icon: FolderTree },
-            { id: 'audit', label: 'অডিট লগ', icon: ClipboardList },
-          ].map((item) => {
-            const Icon = item.icon;
-            const active = tab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id as AdminTab)}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-[#14532D] text-white'
-                    : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
       </header>
 
-      <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 space-y-6">
+      <div className="flex min-h-[calc(100vh-4rem)] flex-col md:flex-row">
+        <aside className="border-b border-border bg-card/70 p-3 md:sticky md:top-16 md:h-[calc(100vh-4rem)] md:w-64 md:shrink-0 md:overflow-y-auto md:border-r md:border-b-0 md:p-4">
+          <nav aria-label={t('অ্যাডমিন নেভিগেশন', 'Admin navigation')} className="flex gap-1 overflow-x-auto md:flex-col md:gap-2">
+            {[
+              { id: 'overview', label: t('ওভারভিউ', 'Overview'), icon: LayoutDashboard },
+              { id: 'orders', label: `${t('অর্ডার', 'Orders')} (${stats?.totalOrders ?? 0})`, icon: ShoppingCart },
+              { id: 'analytics', label: t('সেলস ও রিপোর্ট', 'Sales & Reports'), icon: BarChart3 },
+              { id: 'products', label: `${t('ইনভেন্টরি ও পণ্য', 'Inventory & Products')} (${products.length})`, icon: Package },
+              { id: 'categories', label: t('ক্যাটাগরি', 'Categories'), icon: FolderTree },
+              { id: 'audit', label: t('অডিট লগ', 'Audit Log'), icon: ClipboardList },
+            ].map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setTab(item.id as AdminTab)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer md:w-full ${
+                    active
+                      ? 'bg-[#14532D] text-white'
+                      : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </aside>
+
+      <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 space-y-6 px-4 py-6 sm:px-6">
         {toast && (
           <div className="flex items-center gap-2 rounded-xl border border-[#65A30D]/40 bg-[#EEF5E6] px-4 py-2.5 text-sm font-semibold text-[#14532D] dark:bg-[#1E2E26] dark:text-[#86EFAC]">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
@@ -685,57 +836,213 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
         {/* TAB 1: OVERVIEW */}
         {tab === 'overview' && (
           <div className="space-y-6">
+            <section className="rounded-2xl border border-border bg-card p-5">
+              <div className="mb-4">
+                <h2 className="text-base font-bold">
+                  {t('স্টোরফ্রন্ট কার্যকলাপ (গত ৩০ দিন)', 'Storefront Activity (Last 30 Days)')}
+                </h2>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {t(
+                    'এই পরিসংখ্যানগুলো বেনামী। চেকআউটে দেওয়া নাম ও ফোন নম্বর অসম্পন্ন অর্ডার সম্পর্কে যোগাযোগের জন্য সর্বোচ্চ ৩০ দিন রাখা হয়। অসম্পন্ন মানে এই সেশনে সাইটে অর্ডার জমা হয়নি।',
+                    'These statistics are anonymous. Names and phone numbers entered at checkout may be retained for up to 30 days to follow up about an incomplete order. Unsubmitted means no order was placed on this site in that session.'
+                  )}
+                </p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
+                {[
+                  {
+                    label: t('ভিজিটর সেশন', 'Visitor Sessions'),
+                    value: storefrontAnalytics.visitorSessions,
+                    icon: Eye,
+                  },
+                  {
+                    label: t('পেজ ভিউ', 'Page Views'),
+                    value: storefrontAnalytics.pageViews,
+                    icon: LayoutDashboard,
+                  },
+                  {
+                    label: t('কার্টে যোগ করার কাজ', 'Add-to-Cart Actions'),
+                    value: storefrontAnalytics.addToCartActions,
+                    icon: MousePointerClick,
+                  },
+                  {
+                    label: t('চেকআউট ফর্ম শুরু', 'Checkout Forms Started'),
+                    value: storefrontAnalytics.checkoutFormStarts,
+                    icon: FilePenLine,
+                  },
+                  {
+                    label: t('জমা না দেওয়া চেকআউট', 'Unsubmitted Checkouts'),
+                    value: storefrontAnalytics.unsubmittedCheckouts,
+                    icon: ClipboardX,
+                  },
+                ].map((metric) => {
+                  const Icon = metric.icon;
+                  return (
+                    <div
+                      key={metric.label}
+                      className="rounded-xl border border-border bg-background p-4"
+                    >
+                      <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                        <Icon className="h-4 w-4" />
+                        <span>{metric.label}</span>
+                      </div>
+                      <p className="mt-2 text-2xl font-bold">{metric.value.toLocaleString()}</p>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="mt-5 border-t border-border pt-5">
+                <div className="mb-3">
+                  <h3 className="text-sm font-bold">
+                    {t('অসম্পন্ন চেকআউট ফলো-আপ', 'Incomplete Checkout Follow-ups')}
+                  </h3>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {t(
+                      'চেকআউটে দেওয়া বৈধ নাম ও ফোন নম্বর অর্ডার সম্পন্ন না হলে যোগাযোগের জন্য দেখানো হয়। অর্ডার জমা দিলে বা যোগাযোগ সম্পন্ন হিসেবে চিহ্নিত করলে তথ্য মুছে যায়; অন্যথায় ৩০ দিনের মধ্যে স্বয়ংক্রিয়ভাবে মুছে যাবে।',
+                      'Valid names and phone numbers entered at checkout are listed if no order is placed. Details are deleted when an order is submitted or the follow-up is marked complete; otherwise they expire after 30 days.'
+                    )}
+                  </p>
+                </div>
+                {abandonedCheckoutContacts.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
+                    {t('এখনো কোনো অসম্পন্ন চেকআউট নেই।', 'No incomplete checkouts yet.')}
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {abandonedCheckoutContacts.map((contact) => (
+                      <div
+                        key={contact.visitorId}
+                        className="flex flex-col gap-3 rounded-xl border border-border bg-background p-3 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div>
+                          <p className="font-semibold">{contact.name}</p>
+                          <div className="mt-1 flex flex-wrap items-center gap-3">
+                            <a
+                              href={`tel:${contact.phone}`}
+                              className="text-sm font-medium text-[#14532D] underline dark:text-[#4ADE80]"
+                            >
+                              {contact.phone}
+                            </a>
+                            <a
+                              href={`https://wa.me/88${contact.phone}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-sm font-medium text-[#14532D] underline dark:text-[#4ADE80]"
+                            >
+                              <WhatsAppIcon className="h-4 w-4" />
+                              WhatsApp
+                            </a>
+                          </div>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {t('তথ্য দিয়েছেন:', 'Details provided:')}{' '}
+                            {new Date(contact.collectedAt).toLocaleString(
+                              language === 'bn' ? 'bn-BD' : 'en-US'
+                            )}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => openFollowUpOrderForm(contact)}
+                            className="bg-[#14532D] text-white hover:bg-[#166534] cursor-pointer"
+                          >
+                            <ShoppingCart className="mr-1.5 h-3.5 w-3.5" />
+                            {t('নিশ্চিত অর্ডার তৈরি', 'Create Confirmed Order')}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={async () => {
+                            try {
+                              const response = await fetch(
+                                `/api/admin/abandoned-checkouts/${encodeURIComponent(contact.visitorId)}`,
+                                { method: 'PATCH' }
+                              );
+                              if (response.status === 401) {
+                                router.push('/admin/login');
+                                return;
+                              }
+                              if (!response.ok) {
+                                throw new Error(`Request failed (${response.status}).`);
+                              }
+                              setAbandonedCheckoutContacts((current) =>
+                                current.filter((entry) => entry.visitorId !== contact.visitorId)
+                              );
+                              showToast(t('ফলো-আপ সম্পন্ন; যোগাযোগের তথ্য মুছে ফেলা হয়েছে।', 'Follow-up completed; contact details deleted.'));
+                            } catch (error) {
+                              setError(
+                                error instanceof Error
+                                  ? error.message
+                                  : t('যোগাযোগের অবস্থা আপডেট করা যায়নি।', 'Could not update follow-up status.')
+                              );
+                            }
+                            }}
+                            className="cursor-pointer"
+                          >
+                            <Phone className="mr-1.5 h-3.5 w-3.5" />
+                            {t('ফলো-আপ বন্ধ করুন', 'Close Follow-up')}
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </section>
+
             {/* 6 KPI Cards */}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
               <div className="rounded-2xl border border-border bg-card p-4">
-                <p className="text-xs font-medium text-muted-foreground">সম্পন্ন বিক্রয় (Delivered)</p>
+                <p className="text-xs font-medium text-muted-foreground">{t('সম্পন্ন বিক্রয় (Delivered)', 'Delivered Sales')}</p>
                 <p className="mt-1 text-2xl font-bold text-[#14532D] dark:text-[#4ADE80]">
-                  {formatBdt(stats?.deliveredSalesTotal ?? 0)}
+                  {formatBdt(stats?.deliveredSalesTotal ?? 0, language)}
                 </p>
                 <p className="mt-1 text-[11px] text-muted-foreground">
-                  Delivered: {stats?.deliveredOrders ?? 0} ({stats?.deliveredRate ?? 0}%)
+                  {t('Delivered:', 'Delivered:')} {stats?.deliveredOrders ?? 0} ({stats?.deliveredRate ?? 0}%)
                 </p>
               </div>
 
               <div className="rounded-2xl border border-border bg-card p-4">
-                <p className="text-xs font-medium text-muted-foreground">অ্যাক্টিভ পাইপলাইন</p>
-                <p className="mt-1 text-2xl font-bold text-[#D99A00]">
-                  {formatBdt(stats?.pipelineSalesTotal ?? 0)}
+                <p className="text-xs font-medium text-muted-foreground">{t('অ্যাক্টিভ পাইপলাইন', 'Active Pipeline')}</p>
+                <p className="mt-1 text-2xl font-bold text-[#9A6B00] dark:text-[#FBBF24]">
+                  {formatBdt(stats?.pipelineSalesTotal ?? 0, language)}
                 </p>
                 <p className="mt-1 text-[11px] text-muted-foreground">
-                  Pending: {stats?.pendingOrders ?? 0} • Shipped: {stats?.shippedOrders ?? 0}
+                  {t('Pending:', 'Pending:')} {stats?.pendingOrders ?? 0} • {t('Shipped:', 'Shipped:')} {stats?.shippedOrders ?? 0}
                 </p>
               </div>
 
               <div className="rounded-2xl border border-border bg-card p-4">
-                <p className="text-xs font-medium text-muted-foreground">মোট অর্ডার</p>
+                <p className="text-xs font-medium text-muted-foreground">{t('মোট অর্ডার', 'Total Orders')}</p>
                 <p className="mt-1 text-2xl font-bold">{stats?.totalOrders ?? 0}</p>
                 <p className="mt-1 text-[11px] text-muted-foreground">
-                  Confirmed: {stats?.confirmedOrders ?? 0} • Cancelled: {stats?.cancelledOrders ?? 0}
+                  {t('Confirmed:', 'Confirmed:')} {stats?.confirmedOrders ?? 0} • {t('Cancelled:', 'Cancelled:')} {stats?.cancelledOrders ?? 0}
                 </p>
               </div>
 
               <div className="rounded-2xl border border-border bg-card p-4">
-                <p className="text-xs font-medium text-muted-foreground">গড় অর্ডার মূল্য (AOV)</p>
-                <p className="mt-1 text-2xl font-bold">{formatBdt(stats?.averageOrderValue ?? 0)}</p>
+                <p className="text-xs font-medium text-muted-foreground">{t('গড় অর্ডার মূল্য (AOV)', 'Average Order Value (AOV)')}</p>
+                <p className="mt-1 text-2xl font-bold">{formatBdt(stats?.averageOrderValue ?? 0, language)}</p>
                 <p className="mt-1 text-[11px] text-muted-foreground">
-                  High Risk: {stats?.highRiskOrders ?? 0}
+                  {t('High Risk:', 'High Risk:')} {stats?.highRiskOrders ?? 0}
                 </p>
               </div>
 
               <div className="rounded-2xl border border-border bg-card p-4">
-                <p className="text-xs font-medium text-muted-foreground">ক্রেতা (Customers)</p>
+                <p className="text-xs font-medium text-muted-foreground">{t('ক্রেতা (Customers)', 'Customers')}</p>
                 <p className="mt-1 text-2xl font-bold">{stats?.uniqueCustomers ?? 0}</p>
                 <p className="mt-1 text-[11px] text-muted-foreground">
-                  Repeat Buyers: {stats?.repeatCustomers ?? 0}
+                  {t('Repeat Buyers:', 'Repeat Buyers:')} {stats?.repeatCustomers ?? 0}
                 </p>
               </div>
 
               <div className="rounded-2xl border border-border bg-card p-4">
-                <p className="text-xs font-medium text-muted-foreground">ইনভেন্টরি হেলথ</p>
+                <p className="text-xs font-medium text-muted-foreground">{t('ইনভেন্টরি হেলথ', 'Inventory Health')}</p>
                 <p className="mt-1 text-2xl font-bold">{stats?.totalInventoryUnits ?? 0} pcs</p>
-                <p className="mt-1 text-[11px] text-[#D99A00]">
-                  Low: {stats?.lowStockProducts ?? 0} • Out: {stats?.outOfStockProducts ?? 0}
+                <p className="mt-1 text-[11px] text-[#9A6B00] dark:text-[#FBBF24]">
+                  {t('Low:', 'Low:')} {stats?.lowStockProducts ?? 0} • {t('Out:', 'Out:')} {stats?.outOfStockProducts ?? 0}
                 </p>
               </div>
             </div>
@@ -757,7 +1064,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
             <div className="grid gap-6 lg:grid-cols-2">
               <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-base font-bold">সাম্প্রতিক অর্ডার</h2>
+                  <h2 className="text-base font-bold">{t('সাম্প্রতিক অর্ডার', 'Recent Orders')}</h2>
                   <Button
                     type="button"
                     variant="outline"
@@ -765,11 +1072,11 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                     onClick={() => setTab('orders')}
                     className="cursor-pointer"
                   >
-                    সব দেখুন
+                    {t('সব দেখুন', 'View All')}
                   </Button>
                 </div>
                 {recentOrders.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">এখনো কোনো অর্ডার আসেনি।</p>
+                  <p className="text-sm text-muted-foreground">{t('এখনো কোনো অর্ডার আসেনি।', 'No orders yet.')}</p>
                 ) : (
                   <div className="space-y-2">
                     {recentOrders.map((o) => (
@@ -784,11 +1091,11 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                           <p className="text-sm font-semibold">
                             {o.customerName} — {o.phone}
                           </p>
-                          <p className="text-xs text-muted-foreground">{o.district}</p>
+                          <p className="text-xs text-muted-foreground">{getDistrictLabel(o.district, language)}</p>
                         </div>
                         <div className="text-right">
                           <Badge>{o.orderStatus}</Badge>
-                          <p className="mt-1 text-xs font-bold">{formatBdt(o.totalAmount)}</p>
+                          <p className="mt-1 text-xs font-bold">{formatBdt(o.totalAmount, language)}</p>
                         </div>
                       </button>
                     ))}
@@ -798,7 +1105,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
 
               <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-base font-bold">লো স্টক সতর্কতা (≤ 10)</h2>
+                  <h2 className="text-base font-bold">{t('লো স্টক সতর্কতা (≤ 10)', 'Low Stock Alert (≤ 10)')}</h2>
                   <Button
                     type="button"
                     variant="outline"
@@ -809,11 +1116,11 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                     }}
                     className="cursor-pointer"
                   >
-                    ইনভেন্টরি দেখুন
+                    {t('ইনভেন্টরি দেখুন', 'View Inventory')}
                   </Button>
                 </div>
                 {lowStock.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">সব পণ্যের স্টক পর্যাপ্ত রয়েছে।</p>
+                  <p className="text-sm text-muted-foreground">{t('সব পণ্যের স্টক পর্যাপ্ত রয়েছে।', 'All products are sufficiently stocked.')}</p>
                 ) : (
                   <div className="space-y-2">
                     {lowStock.map((p) => (
@@ -821,9 +1128,9 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                         key={p.id}
                         className="flex items-center justify-between gap-2 rounded-xl border border-border bg-background p-3"
                       >
-                        <span className="truncate text-sm font-semibold">{p.nameBn}</span>
+                        <span className="truncate text-sm font-semibold">{language === 'bn' ? p.nameBn : p.nameEn}</span>
                         <div className="flex items-center gap-2 shrink-0">
-                          <Badge variant="destructive">স্টক: {p.stockQuantity ?? 0}</Badge>
+                          <Badge variant="destructive">{t('স্টক:', 'Stock:')} {p.stockQuantity ?? 0}</Badge>
                           <Button
                             type="button"
                             size="sm"
@@ -853,7 +1160,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                   <Input
                     value={orderSearch}
                     onChange={(e) => setOrderSearch(e.target.value)}
-                    placeholder="Order ID, নাম, ফোন বা জেলা..."
+                    placeholder={t('Order ID, নাম, ফোন বা জেলা...', 'Order ID, name, phone, or district...')}
                     className="h-10 pl-9 bg-card"
                   />
                 </div>
@@ -862,7 +1169,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                   onChange={(e) => setOrderStatusFilter(e.target.value)}
                   className="h-10 rounded-lg border border-input bg-card px-3 text-sm"
                 >
-                  <option value="ALL">সব স্ট্যাটাস</option>
+                  <option value="ALL">{t('সব স্ট্যাটাস', 'All Statuses')}</option>
                   {ORDER_STATUSES.map((s) => (
                     <option key={s} value={s}>
                       {s}
@@ -894,7 +1201,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                   className="h-10 gap-1.5 cursor-pointer"
                 >
                   <Download className="h-4 w-4" />
-                  <span>CSV এক্সপোর্ট</span>
+                  <span>{t('CSV এক্সপোর্ট', 'Export CSV')}</span>
                 </Button>
                 <Button
                   type="button"
@@ -903,7 +1210,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                   className="h-10 gap-1.5 cursor-pointer"
                 >
                   <RefreshCw className="h-4 w-4" />
-                  <span>রিফ্রেশ</span>
+                  <span>{t('রিফ্রেশ', 'Refresh')}</span>
                 </Button>
               </div>
             </div>
@@ -913,13 +1220,13 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                 <thead className="border-b border-border bg-secondary/50 text-xs uppercase text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3">Order ID</th>
-                    <th className="px-4 py-3">ক্রেতা</th>
-                    <th className="px-4 py-3">জেলা</th>
-                    <th className="px-4 py-3">মোট</th>
+                    <th className="px-4 py-3">{t('ক্রেতা', 'Customer')}</th>
+                    <th className="px-4 py-3">{t('জেলা', 'District')}</th>
+                    <th className="px-4 py-3">{t('মোট', 'Total')}</th>
                     <th className="px-4 py-3">Order Status</th>
                     <th className="px-4 py-3">Verification</th>
                     <th className="px-4 py-3">Risk</th>
-                    <th className="px-4 py-3 text-right">অ্যাকশন</th>
+                    <th className="px-4 py-3 text-right">{t('অ্যাকশন', 'Action')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -930,8 +1237,8 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                         <p className="font-semibold">{order.customerName}</p>
                         <p className="text-xs text-muted-foreground">{order.phone}</p>
                       </td>
-                      <td className="px-4 py-3 text-xs">{order.district}</td>
-                      <td className="px-4 py-3 font-bold">{formatBdt(order.totalAmount)}</td>
+                      <td className="px-4 py-3 text-xs">{getDistrictLabel(order.district, language)}</td>
+                      <td className="px-4 py-3 font-bold">{formatBdt(order.totalAmount, language)}</td>
                       <td className="px-4 py-3">
                         <Badge>{order.orderStatus}</Badge>
                       </td>
@@ -940,7 +1247,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                       </td>
                       <td className="px-4 py-3">
                         {order.riskScore > 0 ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-[#D99A00]">
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-[#9A6B00] dark:text-[#FBBF24]">
                             <AlertTriangle className="h-3.5 w-3.5" />
                             {order.riskScore}
                           </span>
@@ -955,7 +1262,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                           onClick={() => openOrderModal(order)}
                           className="bg-[#14532D] text-white hover:bg-[#166534] cursor-pointer"
                         >
-                          বিস্তারিত
+                          {t('বিস্তারিত', 'Details')}
                         </Button>
                       </td>
                     </tr>
@@ -963,7 +1270,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                   {orders.length === 0 && (
                     <tr>
                       <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
-                        কোনো অর্ডার পাওয়া যায়নি।
+                        {t('কোনো অর্ডার পাওয়া যায়নি।', 'No orders found.')}
                       </td>
                     </tr>
                   )}
@@ -978,9 +1285,9 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
           <div className="space-y-6">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h2 className="text-xl font-bold">বিস্তারিত সেলস, পণ্য ও ক্রেতা বিশ্লেষণ</h2>
+                <h2 className="text-xl font-bold">{t('বিস্তারিত সেলস, পণ্য ও ক্রেতা বিশ্লেষণ', 'Detailed Sales, Product & Customer Analytics')}</h2>
                 <p className="text-xs text-muted-foreground">
-                  বাতিল ও রিটার্ন অর্ডার ব্যতীত প্রকৃত অর্ডার ও ডেলিভারি পারফরম্যান্স।
+                  {t('বাতিল ও রিটার্ন অর্ডার ব্যতীত প্রকৃত অর্ডার ও ডেলিভারি পারফরম্যান্স।', 'Actual order and delivery performance, excluding cancelled and returned orders.')}
                 </p>
               </div>
               <Button
@@ -991,7 +1298,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                 className="gap-1.5 cursor-pointer"
               >
                 <Download className="h-4 w-4" />
-                <span>সেলস রিপোর্ট (CSV)</span>
+                <span>{t('সেলস রিপোর্ট (CSV)', 'Sales Report (CSV)')}</span>
               </Button>
             </div>
 
@@ -1000,10 +1307,10 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
               <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
                 <h3 className="flex items-center gap-2 text-base font-bold">
                   <TrendingUp className="h-4 w-4 text-[#65A30D]" />
-                  <span>সেরা পারফর্মিং পণ্য (Product Performance)</span>
+                  <span>{t('সেরা পারফর্মিং পণ্য (Product Performance)', 'Top-Performing Products')}</span>
                 </h3>
                 {topProducts.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">এখনো কোনো বিক্রয় ডেটা নেই।</p>
+                  <p className="text-sm text-muted-foreground">{t('এখনো কোনো বিক্রয় ডেটা নেই।', 'No sales data yet.')}</p>
                 ) : (
                   <div className="space-y-3">
                     {topProducts.map((item) => {
@@ -1012,11 +1319,13 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                         <div key={item.productId} className="space-y-1">
                           <div className="flex items-center justify-between text-xs">
                             <span className="truncate font-semibold text-foreground">
-                              {item.nameBn}
+                              {language === 'bn'
+                                ? item.nameBn
+                                : products.find((product) => product.id === item.productId)?.nameEn || 'Product'}
                             </span>
                             <span className="shrink-0 text-muted-foreground">
                               {item.unitsSold} pcs •{' '}
-                              <strong className="text-foreground">{formatBdt(item.revenue)}</strong>
+                              <strong className="text-foreground">{formatBdt(item.revenue, language)}</strong>
                             </span>
                           </div>
                           <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
@@ -1035,11 +1344,11 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
               {/* Top Districts */}
               <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
                 <h3 className="flex items-center gap-2 text-base font-bold">
-                  <MapPin className="h-4 w-4 text-[#D99A00]" />
-                  <span>জেলাভিত্তিক অর্ডার (Top Districts)</span>
+                  <MapPin className="h-4 w-4 text-[#9A6B00] dark:text-[#FBBF24]" />
+                  <span>{t('জেলাভিত্তিক অর্ডার (Top Districts)', 'Orders by District (Top Districts)')}</span>
                 </h3>
                 {topDistricts.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">এখনো কোনো জেলা ডেটা নেই।</p>
+                  <p className="text-sm text-muted-foreground">{t('এখনো কোনো জেলা ডেটা নেই।', 'No district data yet.')}</p>
                 ) : (
                   <div className="space-y-3">
                     {topDistricts.map((dist) => {
@@ -1047,10 +1356,10 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                       return (
                         <div key={dist.district} className="space-y-1">
                           <div className="flex items-center justify-between text-xs">
-                            <span className="font-semibold text-foreground">{dist.district}</span>
+                            <span className="font-semibold text-foreground">{getDistrictLabel(dist.district, language)}</span>
                             <span className="text-muted-foreground">
                               {dist.orders} orders •{' '}
-                              <strong className="text-foreground">{formatBdt(dist.revenue)}</strong>
+                              <strong className="text-foreground">{formatBdt(dist.revenue, language)}</strong>
                             </span>
                           </div>
                           <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
@@ -1071,18 +1380,18 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
             <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
               <h3 className="flex items-center gap-2 text-base font-bold">
                 <Users className="h-4 w-4 text-[#14532D] dark:text-[#4ADE80]" />
-                <span>ক্রেতা বিশ্লেষণ (Top &amp; Repeat Customers)</span>
+                <span>{t('ক্রেতা বিশ্লেষণ (Top &amp; Repeat Customers)', 'Customer Insights (Top & Repeat Customers)')}</span>
               </h3>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead className="border-b border-border text-xs uppercase text-muted-foreground">
                     <tr>
-                      <th className="py-2 pr-4">ক্রেতা</th>
-                      <th className="py-2 pr-4">মোবাইল</th>
-                      <th className="py-2 pr-4">জেলা</th>
-                      <th className="py-2 pr-4 text-center">অর্ডার</th>
-                      <th className="py-2 pr-4 text-right">মোট ক্রয়</th>
-                      <th className="py-2 text-right">সর্বশেষ অর্ডার</th>
+                      <th className="py-2 pr-4">{t('ক্রেতা', 'Customer')}</th>
+                      <th className="py-2 pr-4">{t('মোবাইল', 'Mobile')}</th>
+                      <th className="py-2 pr-4">{t('জেলা', 'District')}</th>
+                      <th className="py-2 pr-4 text-center">{t('অর্ডার', 'Orders')}</th>
+                      <th className="py-2 pr-4 text-right">{t('মোট ক্রয়', 'Total Spent')}</th>
+                      <th className="py-2 text-right">{t('সর্বশেষ অর্ডার', 'Last Order')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -1090,24 +1399,24 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                       <tr key={c.phone}>
                         <td className="py-2.5 pr-4 font-semibold">{c.customerName}</td>
                         <td className="py-2.5 pr-4 font-mono text-xs">{c.phone}</td>
-                        <td className="py-2.5 pr-4 text-xs">{c.district}</td>
+                        <td className="py-2.5 pr-4 text-xs">{getDistrictLabel(c.district, language)}</td>
                         <td className="py-2.5 pr-4 text-center">
                           <Badge variant={c.orderCount > 1 ? 'default' : 'outline'}>
                             {c.orderCount}
                           </Badge>
                         </td>
                         <td className="py-2.5 pr-4 text-right font-bold">
-                          {formatBdt(c.totalSpent)}
+                          {formatBdt(c.totalSpent, language)}
                         </td>
                         <td className="py-2.5 text-right text-xs text-muted-foreground">
-                          {new Date(c.lastOrderAt).toLocaleDateString('bn-BD')}
+                          {new Date(c.lastOrderAt).toLocaleDateString(language === 'bn' ? 'bn-BD' : 'en-US')}
                         </td>
                       </tr>
                     ))}
                     {topCustomers.length === 0 && (
                       <tr>
                         <td colSpan={6} className="py-6 text-center text-muted-foreground">
-                          এখনো কোনো ক্রেতা ডেটা নেই।
+                          {t('এখনো কোনো ক্রেতা ডেটা নেই।', 'No customer data yet.')}
                         </td>
                       </tr>
                     )}
@@ -1128,16 +1437,16 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                   <Input
                     value={productSearch}
                     onChange={(e) => setProductSearch(e.target.value)}
-                    placeholder="পণ্য খুঁজুন..."
+                    placeholder={t('পণ্য খুঁজুন...', 'Search products...')}
                     className="h-9 pl-9 bg-card text-sm"
                   />
                 </div>
                 {(
                   [
-                    { id: 'all', label: 'সব' },
-                    { id: 'combos', label: 'কম্বো' },
-                    { id: 'low', label: 'লো স্টক (≤10)' },
-                    { id: 'out', label: 'স্টক শেষ (0)' },
+                    { id: 'all', label: t('সব', 'All') },
+                    { id: 'combos', label: t('কম্বো', 'Combos') },
+                    { id: 'low', label: t('লো স্টক (≤10)', 'Low Stock (≤10)') },
+                    { id: 'out', label: t('স্টক শেষ (0)', 'Out of Stock (0)') },
                   ] as const
                 ).map((f) => (
                   <button
@@ -1161,7 +1470,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                 className="gap-1.5 bg-[#14532D] text-white hover:bg-[#166534] cursor-pointer"
               >
                 <Plus className="h-4 w-4" />
-                <span>নতুন পণ্য / কম্বো</span>
+                <span>{t('নতুন পণ্য / কম্বো', 'New Product / Combo')}</span>
               </Button>
             </div>
 
@@ -1177,16 +1486,16 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                       <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-border bg-background p-1">
                         <Image
                           src={getMediaUrl(p.image)}
-                          alt={p.nameBn}
+                          alt={language === 'bn' ? p.nameBn : p.nameEn}
                           fill
                           sizes="64px"
-                          className="object-cover"
+                          className="object-contain"
                         />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap gap-1 mb-1">
                           {p.isCombo && (
-                            <Badge className="bg-[#D99A00] text-white text-[10px]">Combo</Badge>
+                            <Badge className="bg-[#D99A00] text-[#1F2937] text-[10px]">Combo</Badge>
                           )}
                           {p.isFeatured && (
                             <Badge variant="outline" className="text-[10px]">
@@ -1199,10 +1508,10 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                             </Badge>
                           )}
                         </div>
-                        <p className="truncate font-bold text-sm">{p.nameBn}</p>
+                        <p className="truncate font-bold text-sm">{language === 'bn' ? p.nameBn : p.nameEn}</p>
                         <p className="truncate text-xs text-muted-foreground">{p.nameEn}</p>
                         <p className="mt-1 text-xs font-semibold text-[#14532D] dark:text-[#4ADE80]">
-                          {formatBdt(p.variants[0]?.price ?? null)}
+                          {formatBdt(p.variants[0]?.price ?? null, language)}
                         </p>
                       </div>
                     </div>
@@ -1212,7 +1521,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                       <div className="inline-flex items-center gap-1 rounded-lg border border-border bg-background px-1.5 py-1">
                         <button
                           type="button"
-                          aria-label="স্টক কমান"
+                          aria-label={t('স্টক কমান', 'Decrease stock')}
                           onClick={() => void handleQuickStockAdjust(p, -1)}
                           className="inline-flex h-6 w-6 items-center justify-center rounded hover:bg-secondary cursor-pointer"
                         >
@@ -1223,7 +1532,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                             stock <= 0
                               ? 'text-destructive'
                               : stock <= 10
-                              ? 'text-[#D99A00]'
+                              ? 'text-[#9A6B00] dark:text-[#FBBF24]'
                               : 'text-foreground'
                           }`}
                         >
@@ -1231,7 +1540,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                         </span>
                         <button
                           type="button"
-                          aria-label="স্টক বাড়ান"
+                          aria-label={t('স্টক বাড়ান', 'Increase stock')}
                           onClick={() => void handleQuickStockAdjust(p, 1)}
                           className="inline-flex h-6 w-6 items-center justify-center rounded hover:bg-secondary cursor-pointer"
                         >
@@ -1250,7 +1559,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                           }}
                           className="h-8 text-xs cursor-pointer"
                         >
-                          সম্পাদনা
+                          {t('সম্পাদনা', 'Edit')}
                         </Button>
                         <Button
                           type="button"
@@ -1278,16 +1587,16 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
               className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:items-end"
             >
               <div className="flex-1 space-y-1">
-                <Label>ক্যাটাগরির বাংলা নাম</Label>
+                <Label>{t('ক্যাটাগরির বাংলা নাম', 'Category Name in Bangla')}</Label>
                 <Input
                   value={newCatBn}
                   onChange={(e) => setNewCatBn(e.target.value)}
-                  placeholder="যেমন: সরিষার তেল"
+                  placeholder={t('যেমন: সরিষার তেল', 'e.g. mustard oil')}
                   className="bg-background"
                 />
               </div>
               <div className="flex-1 space-y-1">
-                <Label>English Slug / Name</Label>
+                <Label>{t('English Slug / Name', 'English Slug / Name')}</Label>
                 <Input
                   value={newCatEn}
                   onChange={(e) => setNewCatEn(e.target.value)}
@@ -1296,7 +1605,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                 />
               </div>
               <Button type="submit" className="bg-[#14532D] text-white hover:bg-[#166534] cursor-pointer">
-                যোগ করুন
+                {t('যোগ করুন', 'Add')}
               </Button>
             </form>
 
@@ -1307,7 +1616,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                   className="flex items-center justify-between rounded-xl border border-border bg-card px-4 py-3"
                 >
                   <div>
-                    <p className="font-semibold">{c.labelBn}</p>
+                    <p className="font-semibold">{getCategoryLabel(c, language)}</p>
                     <p className="text-xs text-muted-foreground font-mono">{c.slug}</p>
                   </div>
                   <Button
@@ -1328,9 +1637,9 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
         {/* TAB 6: AUDIT LOG */}
         {tab === 'audit' && (
           <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
-            <h2 className="text-lg font-bold">সাম্প্রতিক অডিট লগ (Audit Activity)</h2>
+            <h2 className="text-lg font-bold">{t('সাম্প্রতিক অডিট লগ (Audit Activity)', 'Recent Audit Log')}</h2>
             {auditLogs.length === 0 ? (
-              <p className="text-sm text-muted-foreground">এখনো কোনো অডিট লগ তৈরি হয়নি।</p>
+              <p className="text-sm text-muted-foreground">{t('এখনো কোনো অডিট লগ তৈরি হয়নি।', 'No audit logs have been created yet.')}</p>
             ) : (
               <div className="divide-y divide-border text-sm">
                 {auditLogs.map((log, idx) => (
@@ -1345,7 +1654,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                       <span className="ml-2 text-xs text-muted-foreground">by {log.actor}</span>
                     </div>
                     <span className="text-xs text-muted-foreground">
-                      {new Date(log.createdAt).toLocaleString('bn-BD')}
+                      {new Date(log.createdAt).toLocaleString(language === 'bn' ? 'bn-BD' : 'en-US')}
                     </span>
                   </div>
                 ))}
@@ -1354,6 +1663,264 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
           </div>
         )}
       </main>
+      </div>
+
+      {followUpOrderContact && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="follow-up-order-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-4"
+        >
+          <form
+            onSubmit={handleCreateFollowUpOrder}
+            className="max-h-[94vh] w-full max-w-2xl space-y-5 overflow-y-auto rounded-2xl border border-border bg-card p-4 sm:p-6"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
+              <div>
+                <h2 id="follow-up-order-title" className="text-lg font-bold sm:text-xl">
+                  {t('ফোনে নিশ্চিত হওয়া অর্ডার তৈরি', 'Create Phone-Confirmed Order')}
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {t(
+                    'গ্রাহকের সাথে কথা বলে পণ্য ও ডেলিভারির তথ্য নিশ্চিত করে অর্ডার তৈরি করুন।',
+                    'Confirm the products and delivery details with the customer before creating the order.'
+                  )}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFollowUpOrderContact(null)}
+                aria-label={t('বন্ধ করুন', 'Close')}
+                className="rounded-lg p-1 hover:bg-secondary cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="grid gap-3 rounded-xl border border-border bg-background p-3 sm:grid-cols-2">
+              <p className="min-w-0 break-words text-sm">
+                <span className="font-semibold">{t('গ্রাহক:', 'Customer:')}</span>{' '}
+                {followUpOrderContact.name}
+              </p>
+              <p className="min-w-0 break-all text-sm">
+                <span className="font-semibold">{t('ফোন:', 'Phone:')}</span>{' '}
+                {followUpOrderContact.phone}
+              </p>
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold">{t('অর্ডারের পণ্য', 'Order Items')}</h3>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const firstProduct = products.find(
+                      (product) =>
+                        product.isActive !== false &&
+                        product.variants.some((variant) => variant.price !== null && variant.price > 0)
+                    );
+                    const firstVariant = firstProduct?.variants.find(
+                      (variant) => variant.price !== null && variant.price > 0
+                    );
+                    setFollowUpOrderItems((current) => [
+                      ...current,
+                      {
+                        productId: firstProduct?.id ?? '',
+                        variantId: firstVariant?.id ?? '',
+                        quantity: 1,
+                      },
+                    ]);
+                  }}
+                  className="shrink-0 cursor-pointer"
+                >
+                  <Plus className="mr-1 h-3.5 w-3.5" />
+                  {t('পণ্য যোগ', 'Add Item')}
+                </Button>
+              </div>
+
+              {followUpOrderItems.map((item, index) => {
+                const selectedProduct = products.find((product) => product.id === item.productId);
+                const availableVariants =
+                  selectedProduct?.variants.filter(
+                    (variant) => variant.price !== null && variant.price > 0
+                  ) ?? [];
+                return (
+                  <div
+                    key={`follow-up-item-${index}`}
+                    className="grid min-w-0 gap-2 rounded-xl border border-border bg-background p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_5rem_auto] sm:items-end"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <Label htmlFor={`follow-up-product-${index}`}>{t('পণ্য', 'Product')}</Label>
+                      <select
+                        id={`follow-up-product-${index}`}
+                        required
+                        value={item.productId}
+                        onChange={(event) => {
+                          const product = products.find((entry) => entry.id === event.target.value);
+                          const firstVariant = product?.variants.find(
+                            (variant) => variant.price !== null && variant.price > 0
+                          );
+                          setFollowUpOrderItems((current) =>
+                            current.map((entry, entryIndex) =>
+                              entryIndex === index
+                                ? {
+                                    ...entry,
+                                    productId: product?.id ?? '',
+                                    variantId: firstVariant?.id ?? '',
+                                  }
+                                : entry
+                            )
+                          );
+                        }}
+                        className="h-10 w-full min-w-0 rounded-lg border border-input bg-card px-2 text-sm"
+                      >
+                        <option value="">{t('পণ্য নির্বাচন করুন', 'Select a product')}</option>
+                        {products
+                          .filter((product) => product.isActive !== false)
+                          .map((product) => (
+                            <option key={product.id} value={product.id}>
+                              {language === 'bn' ? product.nameBn : product.nameEn}
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+
+                    <div className="min-w-0 space-y-1">
+                      <Label htmlFor={`follow-up-variant-${index}`}>{t('প্যাক / ওজন', 'Variant')}</Label>
+                      <select
+                        id={`follow-up-variant-${index}`}
+                        required
+                        value={item.variantId}
+                        onChange={(event) =>
+                          setFollowUpOrderItems((current) =>
+                            current.map((entry, entryIndex) =>
+                              entryIndex === index ? { ...entry, variantId: event.target.value } : entry
+                            )
+                          )
+                        }
+                        disabled={!availableVariants.length}
+                        className="h-10 w-full min-w-0 rounded-lg border border-input bg-card px-2 text-sm"
+                      >
+                        <option value="">{t('ভ্যারিয়েন্ট নির্বাচন করুন', 'Select a variant')}</option>
+                        {availableVariants.map((variant) => (
+                          <option key={variant.id} value={variant.id}>
+                            {variant.label} — {formatBdt(variant.price, language)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="space-y-1">
+                      <Label htmlFor={`follow-up-quantity-${index}`}>{t('পরিমাণ', 'Qty')}</Label>
+                      <Input
+                        id={`follow-up-quantity-${index}`}
+                        type="number"
+                        min={1}
+                        max={50}
+                        required
+                        value={item.quantity}
+                        onChange={(event) =>
+                          setFollowUpOrderItems((current) =>
+                            current.map((entry, entryIndex) =>
+                              entryIndex === index
+                                ? { ...entry, quantity: Number(event.target.value) }
+                                : entry
+                            )
+                          )
+                        }
+                        className="h-10 bg-card px-2"
+                      />
+                    </div>
+
+                    {followUpOrderItems.length > 1 && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        aria-label={t('পণ্য সরান', 'Remove item')}
+                        onClick={() =>
+                          setFollowUpOrderItems((current) =>
+                            current.filter((_, entryIndex) => entryIndex !== index)
+                          )
+                        }
+                        className="h-10 w-10 justify-self-end text-destructive cursor-pointer"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="follow-up-district">{t('জেলা', 'District')}</Label>
+                <select
+                  id="follow-up-district"
+                  required
+                  value={followUpOrderDistrict}
+                  onChange={(event) => setFollowUpOrderDistrict(event.target.value)}
+                  className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"
+                >
+                  {BD_DISTRICTS.map((district) => (
+                    <option key={district} value={district}>
+                      {getDistrictLabel(district, language)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="follow-up-address">{t('সম্পূর্ণ ডেলিভারি ঠিকানা', 'Full Delivery Address')}</Label>
+                <Textarea
+                  id="follow-up-address"
+                  required
+                  minLength={6}
+                  maxLength={400}
+                  rows={2}
+                  value={followUpOrderAddress}
+                  onChange={(event) => setFollowUpOrderAddress(event.target.value)}
+                  className="resize-y bg-background"
+                />
+              </div>
+            </div>
+
+            <p className="rounded-lg bg-secondary/60 p-3 text-xs text-muted-foreground">
+              {t(
+                'অর্ডারটি CONFIRMED এবং গ্রাহক যাচাইকৃত হিসেবে সংরক্ষিত হবে। পরে অর্ডার তালিকা থেকে CANCELLED সহ যেকোনো স্ট্যাটাস ট্র্যাক ও আপডেট করা যাবে।',
+                'This order will be saved as CONFIRMED and customer-verified. You can track and update its status, including CANCELLED, from the Orders tab.'
+              )}
+            </p>
+
+            <div className="flex flex-col-reverse justify-end gap-2 sm:flex-row">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setFollowUpOrderContact(null)}
+                disabled={creatingFollowUpOrder}
+                className="cursor-pointer"
+              >
+                {t('বাতিল', 'Cancel')}
+              </Button>
+              <Button
+                type="submit"
+                disabled={
+                  creatingFollowUpOrder ||
+                  !followUpOrderItems.some((item) => item.productId && item.variantId)
+                }
+                className="bg-[#14532D] text-white hover:bg-[#166534] cursor-pointer"
+              >
+                {creatingFollowUpOrder
+                  ? t('অর্ডার তৈরি হচ্ছে...', 'Creating order...')
+                  : t('নিশ্চিত অর্ডার তৈরি করুন', 'Create Confirmed Order')}
+              </Button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* ORDER DETAIL MODAL */}
       {selectedOrder && (
@@ -1364,7 +1931,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                 <p className="font-mono text-sm font-bold">{selectedOrder.orderId}</p>
                 <p className="text-lg font-bold">{selectedOrder.customerName}</p>
                 <p className="text-xs text-muted-foreground">
-                  {new Date(selectedOrder.createdAt).toLocaleString('bn-BD')}
+                  {new Date(selectedOrder.createdAt).toLocaleString(language === 'bn' ? 'bn-BD' : 'en-US')}
                 </p>
               </div>
               <button
@@ -1382,7 +1949,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[#14532D] px-3 py-1.5 text-xs font-semibold text-white"
               >
                 <Phone className="h-3.5 w-3.5" />
-                <span>কল করুন ({selectedOrder.phone})</span>
+                <span>{t('কল করুন', 'Call')} ({selectedOrder.phone})</span>
               </a>
               <a
                 href={`https://wa.me/88${selectedOrder.phone}`}
@@ -1397,21 +1964,21 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
 
             <div className="rounded-xl border border-border bg-background p-3.5 text-sm space-y-1">
               <p>
-                <strong>জেলা:</strong> {selectedOrder.district}
+                <strong>{t('জেলা:', 'District:')}</strong> {getDistrictLabel(selectedOrder.district, language)}
               </p>
               <p>
-                <strong>ঠিকানা:</strong> {selectedOrder.address}
+                <strong>{t('ঠিকানা:', 'Address:')}</strong> {selectedOrder.address}
               </p>
               {selectedOrder.note && (
                 <p>
-                  <strong>ক্রেতার নোট:</strong> {selectedOrder.note}
+                  <strong>{t('ক্রেতার নোট:', 'Customer Note:')}</strong> {selectedOrder.note}
                 </p>
               )}
             </div>
 
             {selectedOrder.riskScore > 0 && (
               <div className="rounded-xl border border-[#D99A00]/40 bg-[#D99A00]/10 p-3 text-xs space-y-1">
-                <p className="font-bold text-[#D99A00]">
+                <p className="font-bold text-[#9A6B00] dark:text-[#FBBF24]">
                   Fraud Risk Score: {selectedOrder.riskScore} (Review Aid)
                 </p>
                 <ul className="list-disc pl-4">
@@ -1423,16 +1990,16 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
             )}
 
             <div className="space-y-1.5 text-sm">
-              <p className="font-bold">পণ্যসমূহ (মোট: {formatBdt(selectedOrder.totalAmount)})</p>
+              <p className="font-bold">{t('পণ্যসমূহ (মোট:', 'Products (Total:')} {formatBdt(selectedOrder.totalAmount, language)})</p>
               {selectedOrder.items.map((it) => (
                 <div
                   key={`${it.productId}-${it.variantId}`}
                   className="flex justify-between rounded-lg border border-border bg-background px-3 py-2"
                 >
                   <span>
-                    {it.nameBn} ({it.variantLabel}) × {it.quantity}
+                    {language === 'bn' ? it.nameBn : it.nameEn} ({it.variantLabel}) × {it.quantity}
                   </span>
-                  <span className="font-semibold">{formatBdt(it.lineTotal)}</span>
+                  <span className="font-semibold">{formatBdt(it.lineTotal, language)}</span>
                 </div>
               ))}
             </div>
@@ -1469,12 +2036,12 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
             </div>
 
             <div className="space-y-1">
-              <Label>Internal Notes</Label>
+              <Label>{t('Internal Notes', 'Internal Notes')}</Label>
               <Textarea
                 rows={2}
                 value={editInternalNotes}
                 onChange={(e) => setEditInternalNotes(e.target.value)}
-                placeholder="অভ্যন্তরীণ নোট লিখুন..."
+                placeholder={t('অভ্যন্তরীণ নোট লিখুন...', 'Add an internal note...')}
                 className="bg-background"
               />
             </div>
@@ -1486,7 +2053,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                 onClick={() => setSelectedOrder(null)}
                 className="cursor-pointer"
               >
-                বন্ধ করুন
+                {t('বন্ধ করুন', 'Close')}
               </Button>
               <Button
                 type="button"
@@ -1494,7 +2061,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                 onClick={() => void handleSaveOrder()}
                 className="bg-[#14532D] text-white hover:bg-[#166534] cursor-pointer"
               >
-                {savingOrder ? 'সেভ হচ্ছে...' : 'আপডেট সেভ করুন'}
+                {savingOrder ? t('সেভ হচ্ছে...', 'Saving...') : t('আপডেট সেভ করুন', 'Save Update')}
               </Button>
             </div>
 
@@ -1523,7 +2090,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
           >
             <div className="flex items-center justify-between border-b border-border pb-3">
               <h3 className="text-lg font-bold">
-                {isNewProduct ? 'নতুন পণ্য / কম্বো যোগ করুন' : 'পণ্য সম্পাদনা'}
+                {isNewProduct ? t('নতুন পণ্য / কম্বো যোগ করুন', 'Add New Product / Combo') : t('পণ্য সম্পাদনা', 'Edit Product')}
               </h3>
               <button
                 type="button"
@@ -1536,7 +2103,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">
-                <Label>বাংলা নাম *</Label>
+                <Label>{t('বাংলা নাম *', 'Bangla Name *')}</Label>
                 <Input
                   required
                   value={editingProduct.nameBn || ''}
@@ -1574,7 +2141,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                 />
               </div>
               <div className="space-y-1">
-                <Label>Category</Label>
+                <Label>{t('ক্যাটাগরি', 'Category')}</Label>
                 <select
                   value={editingProduct.category || 'nuts'}
                   onChange={(e) => setEditingProduct({ ...editingProduct, category: e.target.value })}
@@ -1582,7 +2149,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                 >
                   {categories.map((c) => (
                     <option key={c.slug} value={c.slug}>
-                      {c.labelBn}
+                      {getCategoryLabel(c, language)}
                     </option>
                   ))}
                 </select>
@@ -1590,7 +2157,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
             </div>
 
             <div className="space-y-1">
-              <Label>সংক্ষিপ্ত বিবরণ (Short Description)</Label>
+              <Label>{t('সংক্ষিপ্ত বিবরণ (Short Description)', 'Short Description')}</Label>
               <Input
                 value={editingProduct.shortDescBn || ''}
                 onChange={(e) =>
@@ -1601,7 +2168,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
             </div>
 
             <div className="space-y-1">
-              <Label>বিস্তারিত বিবরণ (Long Description)</Label>
+              <Label>{t('বিস্তারিত বিবরণ (Long Description)', 'Long Description')}</Label>
               <Textarea
                 rows={3}
                 value={editingProduct.longDescBn || ''}
@@ -1614,7 +2181,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
 
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="space-y-1">
-                <Label>ব্যাজ (Badge e.g. স্পেশাল অফার)</Label>
+                <Label>{t('ব্যাজ (Badge e.g. স্পেশাল অফার)', 'Badge (e.g. Special Offer)')}</Label>
                 <Input
                   value={editingProduct.badgeBn || ''}
                   onChange={(e) =>
@@ -1624,7 +2191,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                 />
               </div>
               <div className="space-y-1">
-                <Label>পরিমাণ / ওজন (e.g. 500g)</Label>
+                <Label>{t('পরিমাণ / ওজন (e.g. 500g)', 'Size / Weight (e.g. 500g)')}</Label>
                 <Input
                   value={editingProduct.weightOrQuantity || ''}
                   onChange={(e) =>
@@ -1634,7 +2201,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                 />
               </div>
               <div className="space-y-1">
-                <Label>স্টক পরিমাণ (Stock)</Label>
+                <Label>{t('স্টক পরিমাণ (Stock)', 'Stock Quantity')}</Label>
                 <Input
                   type="number"
                   value={editingProduct.stockQuantity ?? 50}
@@ -1649,7 +2216,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
             {/* Variants Editor */}
             <div className="space-y-2 rounded-xl border border-border bg-background p-3">
               <div className="flex items-center justify-between">
-                <Label className="text-sm font-bold">ভ্যারিয়েন্ট ও মূল্য (Variants &amp; Pricing)</Label>
+                <Label className="text-sm font-bold">{t('ভ্যারিয়েন্ট ও মূল্য (Variants &amp; Pricing)', 'Variants & Pricing')}</Label>
                 <Button
                   type="button"
                   size="sm"
@@ -1668,7 +2235,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                   className="h-7 text-xs cursor-pointer"
                 >
                   <Plus className="mr-1 h-3 w-3" />
-                  ভ্যারিয়েন্ট যোগ
+                  {t('ভ্যারিয়েন্ট যোগ', 'Add Variant')}
                 </Button>
               </div>
               <div className="space-y-2">
@@ -1731,7 +2298,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">
-                <Label>হাইলাইটস (প্রতি লাইনে ১টি)</Label>
+                <Label>{t('হাইলাইটস (প্রতি লাইনে ১টি)', 'Highlights (one per line)')}</Label>
                 <Textarea
                   rows={2}
                   value={(editingProduct.highlightsBn || []).join('\n')}
@@ -1741,13 +2308,13 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                       highlightsBn: e.target.value.split('\n'),
                     })
                   }
-                  placeholder="সঠিক নেট ওজন&#10;ফুড-গ্রেড জার"
+                  placeholder={t('সঠিক নেট ওজন&#10;ফুড-গ্রেড জার', 'Accurate net weight&#10;Food-grade jar')}
                   className="bg-background text-xs"
                 />
               </div>
               {editingProduct.isCombo && (
                 <div className="space-y-1">
-                  <Label>কম্বো আইটেমসমূহ (প্রতি লাইনে ১টি)</Label>
+                  <Label>{t('কম্বো আইটেমসমূহ (প্রতি লাইনে ১টি)', 'Combo Items (one per line)')}</Label>
                   <Textarea
                     rows={2}
                     value={(editingProduct.comboItemsBn || []).join('\n')}
@@ -1767,7 +2334,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
             {/* Two-angle Cloudinary image upload */}
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5 rounded-xl border border-border bg-background p-3">
-                <Label>Primary Image (মূল ছবি)</Label>
+                <Label>{t('Primary Image (মূল ছবি)', 'Primary Image')}</Label>
                 <Input
                   value={editingProduct.image || ''}
                   onChange={(e) => setEditingProduct({ ...editingProduct, image: e.target.value })}
@@ -1776,7 +2343,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                 />
                 <label className="mt-1 inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold cursor-pointer hover:bg-secondary">
                   <Upload className="h-3.5 w-3.5" />
-                  <span>{uploadingSlot === 'primary' ? 'আপলোড হচ্ছে...' : 'Cloudinary-তে আপলোড'}</span>
+                  <span>{uploadingSlot === 'primary' ? t('আপলোড হচ্ছে...', 'Uploading...') : t('Cloudinary-তে আপলোড', 'Upload to Cloudinary')}</span>
                   <input
                     type="file"
                     accept="image/*"
@@ -1790,7 +2357,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
               </div>
 
               <div className="space-y-1.5 rounded-xl border border-border bg-background p-3">
-                <Label>Secondary Image (২য় অ্যাঙ্গেল)</Label>
+                <Label>{t('Secondary Image (২য় অ্যাঙ্গেল)', 'Secondary Image (2nd Angle)')}</Label>
                 <Input
                   value={editingProduct.secondaryImage || ''}
                   onChange={(e) =>
@@ -1802,7 +2369,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                 <label className="mt-1 inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold cursor-pointer hover:bg-secondary">
                   <Upload className="h-3.5 w-3.5" />
                   <span>
-                    {uploadingSlot === 'secondary' ? 'আপলোড হচ্ছে...' : 'Cloudinary-তে আপলোড'}
+                    {uploadingSlot === 'secondary' ? t('আপলোড হচ্ছে...', 'Uploading...') : t('Cloudinary-তে আপলোড', 'Upload to Cloudinary')}
                   </span>
                   <input
                     type="file"
@@ -1826,7 +2393,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                     setEditingProduct({ ...editingProduct, isActive: e.target.checked })
                   }
                 />
-                <span>Active (স্টোরে দেখাবে)</span>
+                <span>{t('Active (স্টোরে দেখাবে)', 'Active (visible in store)')}</span>
               </label>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -1857,14 +2424,14 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                 onClick={() => setEditingProduct(null)}
                 className="cursor-pointer"
               >
-                বাতিল
+                {t('বাতিল', 'Cancel')}
               </Button>
               <Button
                 type="submit"
                 disabled={savingProduct}
                 className="bg-[#14532D] text-white hover:bg-[#166534] cursor-pointer"
               >
-                {savingProduct ? 'সেভ হচ্ছে...' : 'সেভ করুন'}
+                {savingProduct ? t('সেভ হচ্ছে...', 'Saving...') : t('সেভ করুন', 'Save')}
               </Button>
             </div>
           </form>

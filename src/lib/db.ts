@@ -58,5 +58,17 @@ async function ensureIndexes(db: Db): Promise<void> {
     db.collection('orders').createIndex({ orderStatus: 1, createdAt: -1 }),
     db.collection('users').createIndex({ email: 1 }, { unique: true }),
     db.collection('auditLogs').createIndex({ createdAt: -1 }),
+    db.collection('storefrontAnalytics').createIndex({ eventId: 1 }, { unique: true }),
+    db.collection('storefrontAnalytics').createIndex(
+      { expiresAt: 1 },
+      { expireAfterSeconds: 0 }
+    ),
+    db.collection('storefrontAnalytics').createIndex({ createdAt: 1, visitorId: 1 }),
+    db.collection('abandonedCheckouts').createIndex({ visitorId: 1 }, { unique: true }),
+    db.collection('abandonedCheckouts').createIndex(
+      { expiresAt: 1 },
+      { expireAfterSeconds: 0 }
+    ),
+    db.collection('abandonedCheckouts').createIndex({ status: 1, updatedAt: -1 }),
   ]);
 }

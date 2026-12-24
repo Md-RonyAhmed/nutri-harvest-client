@@ -8,8 +8,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatBdt } from '@/lib/order';
+import { getDistrictLabel } from '@/data/districts';
 import { connectRealtime } from '@/lib/realtime-client';
 import { OrderItemSnapshot, OrderStatus } from '@/types/order';
+import { useLanguage } from '@/context/language-context';
 
 interface TrackedOrder {
   orderId: string;
@@ -30,7 +32,7 @@ const STATUS_LABELS_BN: Record<OrderStatus, { label: string; desc: string; color
   PENDING: {
     label: 'অপেক্ষমাণ (Pending)',
     desc: 'আপনার অর্ডারটি পাওয়া গেছে। NutriHarvest টিম শীঘ্রই ফোনে যোগাযোগ করে নিশ্চিত করবে।',
-    color: 'bg-[#D99A00] text-white',
+    color: 'bg-[#D99A00] text-[#1F2937]',
   },
   CONTACTING: {
     label: 'যোগাযোগ করা হচ্ছে',
@@ -81,7 +83,32 @@ const TIMELINE_STEPS: { key: OrderStatus; label: string }[] = [
   { key: 'DELIVERED', label: 'ডেলিভারি সম্পন্ন' },
 ];
 
+const STATUS_LABELS_EN: Record<OrderStatus, string> = {
+  PENDING: 'Pending',
+  CONTACTING: 'Contacting You',
+  CONFIRMED: 'Confirmed',
+  PROCESSING: 'Processing',
+  SHIPPED: 'Shipped',
+  DELIVERED: 'Delivered',
+  CANCELLED: 'Cancelled',
+  RETURNED: 'Returned',
+};
+
+const STATUS_DESCRIPTIONS_EN: Record<OrderStatus, string> = {
+  PENDING: 'Your order has been received. The NutriHarvest team will call you shortly to confirm it.',
+  CONTACTING: 'Our team is trying to contact you by phone.',
+  CONFIRMED: 'Your order is confirmed and is being prepared for packing.',
+  PROCESSING: 'Your order is being carefully packed.',
+  SHIPPED: 'Your order has been dispatched for delivery by courier.',
+  DELIVERED: 'Your order has been delivered successfully. Thank you for choosing NutriHarvest!',
+  CANCELLED: 'This order has been cancelled.',
+  RETURNED: 'This order has been returned.',
+};
+
+const TIMELINE_LABELS_EN = ['Order Received', 'Confirmed', 'Packing', 'Shipped', 'Delivered'];
+
 export function TrackOrderClient() {
+  const { language, t } = useLanguage();
   const searchParams = useSearchParams();
   const [orderId, setOrderId] = useState(searchParams.get('orderId') || '');
   const [phone, setPhone] = useState('');
@@ -131,7 +158,7 @@ export function TrackOrderClient() {
     validatedPhoneRef.current = '';
 
     if (!orderId.trim() || !phone.trim()) {
-      setError('অনুগ্রহ করে অর্ডার আইডি এবং মোবাইল নম্বর দুটিই দিন।');
+      setError(t('অনুগ্রহ করে অর্ডার আইডি এবং মোবাইল নম্বর দুটিই দিন।', 'Enter both your order ID and mobile number.'));
       return;
     }
 
@@ -144,13 +171,17 @@ export function TrackOrderClient() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || 'অর্ডার খুঁজে পাওয়া যায়নি।');
+        setError(
+          language === 'en' && typeof data.error === 'string' && /[\u0980-\u09FF]/.test(data.error)
+            ? 'Order not found. Check your order ID and phone number and try again.'
+            : data.error || t('অর্ডার খুঁজে পাওয়া যায়নি।', 'Order not found.')
+        );
       } else {
         validatedPhoneRef.current = phone.trim();
         setOrder(data.order);
       }
     } catch {
-      setError('নেটওয়ার্ক সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।');
+      setError(t('নেটওয়ার্ক সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।', 'A network error occurred. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -168,10 +199,10 @@ export function TrackOrderClient() {
           Order Tracking
         </p>
         <h1 className="text-3xl font-bold text-[#14532D] dark:text-[#4ADE80]">
-          আপনার অর্ডার ট্র্যাক করুন
+          {t('আপনার অর্ডার ট্র্যাক করুন', 'Track Your Order')}
         </h1>
         <p className="text-sm text-muted-foreground sm:text-base">
-          নিরাপত্তার জন্য অর্ডার আইডি এবং অর্ডারের সময় ব্যবহৃত মোবাইল নম্বর দিন।
+          {t('নিরাপত্তার জন্য অর্ডার আইডি এবং অর্ডারের সময় ব্যবহৃত মোবাইল নম্বর দিন।', 'For security, enter your order ID and the mobile number used when placing the order.')}
         </p>
       </div>
 
@@ -182,20 +213,20 @@ export function TrackOrderClient() {
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="track-order-id" className="text-sm font-semibold">
-              অর্ডার আইডি (Order ID)
+              {t('অর্ডার আইডি (Order ID)', 'Order ID')}
             </Label>
             <Input
               id="track-order-id"
               value={orderId}
               onChange={(e) => setOrderId(e.target.value)}
-              placeholder="যেমন: NH-20261218-A1B2"
+              placeholder={t('যেমন: NH-20261218-A1B2', 'e.g. NH-20261218-A1B2')}
               className="h-11 bg-background font-mono"
             />
           </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="track-phone" className="text-sm font-semibold">
-              মোবাইল নম্বর
+              {t('মোবাইল নম্বর', 'Mobile Number')}
             </Label>
             <Input
               id="track-phone"
@@ -221,7 +252,7 @@ export function TrackOrderClient() {
           className="h-11 w-full rounded-xl bg-[#14532D] text-base font-semibold text-white hover:bg-[#166534] cursor-pointer"
         >
           <Search className="mr-2 h-4 w-4" />
-          <span>{loading ? 'খোঁজা হচ্ছে...' : 'অর্ডার স্ট্যাটাস দেখুন'}</span>
+          <span>{loading ? t('খোঁজা হচ্ছে...', 'Searching...') : t('অর্ডার স্ট্যাটাস দেখুন', 'Check Order Status')}</span>
         </Button>
       </form>
 
@@ -229,19 +260,19 @@ export function TrackOrderClient() {
         <div className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-6">
           <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="text-xs text-muted-foreground">অর্ডার আইডি</p>
+              <p className="text-xs text-muted-foreground">{t('অর্ডার আইডি', 'Order ID')}</p>
               <p className="font-mono text-lg font-bold text-foreground">{order.orderId}</p>
               <p className="text-xs text-muted-foreground">
-                তারিখ: {new Date(order.createdAt).toLocaleString('bn-BD')}
+                {t('তারিখ:', 'Date:')} {new Date(order.createdAt).toLocaleString(language === 'bn' ? 'bn-BD' : 'en-US')}
               </p>
             </div>
             <Badge className={`w-fit px-3.5 py-1.5 text-xs font-bold ${statusMeta.color}`}>
-              {statusMeta.label}
+              {language === 'bn' ? statusMeta.label : STATUS_LABELS_EN[order.orderStatus]}
             </Badge>
           </div>
 
           <p className="rounded-xl border border-border bg-background p-4 text-sm text-foreground">
-            {statusMeta.desc}
+            {language === 'bn' ? statusMeta.desc : STATUS_DESCRIPTIONS_EN[order.orderStatus]}
           </p>
 
           {order.orderStatus !== 'CANCELLED' && order.orderStatus !== 'RETURNED' && (
@@ -259,7 +290,7 @@ export function TrackOrderClient() {
                     >
                       {done ? <CheckCircle2 className="h-4 w-4" /> : <Clock className="h-4 w-4" />}
                     </span>
-                    <span className="text-[11px] font-medium text-muted-foreground">{step.label}</span>
+                    <span className="text-[11px] font-medium text-muted-foreground">{language === 'bn' ? step.label : TIMELINE_LABELS_EN[idx]}</span>
                   </div>
                 );
               })}
@@ -269,7 +300,7 @@ export function TrackOrderClient() {
           <div className="space-y-2 border-t border-border pt-4 text-sm">
             <h2 className="flex items-center gap-2 font-bold text-foreground">
               <Package className="h-4 w-4 text-[#65A30D]" />
-              <span>অর্ডারকৃত পণ্যসমূহ</span>
+              <span>{t('অর্ডারকৃত পণ্যসমূহ', 'Ordered Products')}</span>
             </h2>
             <ul className="space-y-2">
               {order.items.map((item) => (
@@ -278,12 +309,12 @@ export function TrackOrderClient() {
                   className="flex items-center justify-between rounded-xl border border-border bg-background px-3.5 py-2.5"
                 >
                   <div>
-                    <p className="font-semibold text-foreground">{item.nameBn}</p>
+                    <p className="font-semibold text-foreground">{language === 'bn' ? item.nameBn : item.nameEn}</p>
                     <p className="text-xs text-muted-foreground">
                       {item.variantLabel} × {item.quantity}
                     </p>
                   </div>
-                  <span className="font-bold text-foreground">{formatBdt(item.lineTotal)}</span>
+                  <span className="font-bold text-foreground">{formatBdt(item.lineTotal, language)}</span>
                 </li>
               ))}
             </ul>
@@ -291,10 +322,10 @@ export function TrackOrderClient() {
             <div className="flex flex-col gap-1.5 pt-2 text-base font-bold text-foreground sm:flex-row sm:items-center sm:justify-between">
               <span className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
                 <Truck className="h-4 w-4 text-[#65A30D]" />
-                <span>ডেলিভারি: {order.district} (ফ্রি)</span>
+                <span>{t('ডেলিভারি:', 'Delivery:')} {getDistrictLabel(order.district, language)} ({t('ফ্রি', 'Free')})</span>
               </span>
               <span className="text-lg text-[#14532D] dark:text-[#4ADE80]">
-                মোট: {formatBdt(order.totalAmount)} (COD)
+                {t('মোট:', 'Total:')} {formatBdt(order.totalAmount, language)} (COD)
               </span>
             </div>
           </div>

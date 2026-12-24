@@ -12,8 +12,10 @@ import { trackEvent } from '@/lib/analytics';
 import { getMediaUrl } from '@/lib/media';
 import { formatBdt } from '@/lib/order';
 import { CategoryDoc, Product } from '@/types/product';
+import { useLanguage } from '@/context/language-context';
 
 function ProductCard({ product }: { product: Product }) {
+  const { language, t } = useLanguage();
   const { addItem, buyNow } = useOrder();
   const router = useRouter();
   const [selectedVariantId, setSelectedVariantId] = useState(product.variants[0]?.id ?? '');
@@ -44,17 +46,17 @@ function ProductCard({ product }: { product: Product }) {
       >
         <Image
           src={getMediaUrl(product.image)}
-          alt={product.nameBn}
+          alt={language === 'bn' ? product.nameBn : product.nameEn}
           fill
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-          className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+          className="object-contain p-2"
         />
       </Link>
 
       <CardContent className="flex-1 space-y-2.5 p-4 pb-3">
         <Link href={`/products/${product.slug}`} className="block hover:underline">
           <h3 className="line-clamp-2 text-base font-bold leading-snug text-foreground">
-            {product.nameBn}
+            {language === 'bn' ? product.nameBn : product.nameEn}
           </h3>
         </Link>
 
@@ -83,11 +85,11 @@ function ProductCard({ product }: { product: Product }) {
         {selectedVariant && (
           <div className="flex items-baseline gap-2 pt-0.5">
             <p className="text-lg font-bold text-[#14532D] dark:text-[#4ADE80]">
-              {formatBdt(selectedVariant.price)}
+              {formatBdt(selectedVariant.price, language)}
             </p>
             {selectedVariant.regularPrice && (
               <span className="text-xs text-muted-foreground line-through">
-                {formatBdt(selectedVariant.regularPrice)}
+                {formatBdt(selectedVariant.regularPrice, language)}
               </span>
             )}
           </div>
@@ -104,12 +106,12 @@ function ProductCard({ product }: { product: Product }) {
           {justAdded ? (
             <>
               <Check className="mr-1 h-3.5 w-3.5 text-[#65A30D]" />
-              <span>যোগ হয়েছে</span>
+              <span>{t('যোগ হয়েছে', 'Added')}</span>
             </>
           ) : (
             <>
               <Plus className="mr-1 h-3.5 w-3.5" />
-              <span>কার্টে যোগ</span>
+              <span>{t('কার্টে যোগ', 'Add to Cart')}</span>
             </>
           )}
         </Button>
@@ -120,7 +122,7 @@ function ProductCard({ product }: { product: Product }) {
           className="h-9 rounded-xl bg-[#14532D] text-xs font-semibold text-white hover:bg-[#166534] cursor-pointer"
         >
           <PackagePlus className="mr-1 h-3.5 w-3.5" />
-          <span>অর্ডার করুন</span>
+          <span>{t('অর্ডার করুন', 'Order Now')}</span>
         </Button>
       </CardFooter>
     </Card>
@@ -133,6 +135,7 @@ export function ProductCatalog({
   products: Product[];
   categories?: CategoryDoc[];
 }) {
+  const { t } = useLanguage();
   const popularProducts = products.filter((p) => !p.isCombo).slice(0, 6);
 
   return (
@@ -141,13 +144,13 @@ export function ProductCatalog({
         <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-[#65A30D] dark:text-[#A3E635] sm:text-sm">
-              Popular Products
+              {t('জনপ্রিয় পণ্য', 'Popular Products')}
             </p>
             <h2 className="mt-1 text-2xl font-bold text-[#14532D] dark:text-[#4ADE80] sm:text-4xl">
-              জনপ্রিয় প্রাকৃতিক ও পুষ্টিকর পণ্যসমূহ
+              {t('জনপ্রিয় প্রাকৃতিক ও পুষ্টিকর পণ্যসমূহ', 'Popular Natural & Nutritious Products')}
             </h2>
             <p className="mt-1.5 text-sm text-muted-foreground sm:text-base">
-              পছন্দের ওজন বেছে নিয়ে সরাসরি অর্ডার করুন অথবা কার্টে যোগ করুন।
+              {t('পছন্দের ওজন বেছে নিয়ে সরাসরি অর্ডার করুন অথবা কার্টে যোগ করুন।', 'Choose your preferred size and order now or add it to your cart.')}
             </p>
           </div>
 
@@ -155,7 +158,7 @@ export function ProductCatalog({
             href="/products"
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#14532D] hover:underline dark:text-[#4ADE80]"
           >
-            <span>সব পণ্য দেখুন</span>
+            <span>{t('সব পণ্য দেখুন', 'View All Products')}</span>
             <ArrowRight className="h-4 w-4" />
           </Link>
         </div>

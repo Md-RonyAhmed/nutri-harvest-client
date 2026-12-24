@@ -3,9 +3,11 @@
 import { ShoppingBag } from 'lucide-react';
 import { ContactChannelButton } from '@/components/layout/contact-actions';
 import { useOrder } from '@/context/order-context';
+import { useLanguage } from '@/context/language-context';
 
 export function MobileStickyBar() {
   const { totalCount, openDrawer } = useOrder();
+  const { t } = useLanguage();
 
   return (
     <div
@@ -17,13 +19,13 @@ export function MobileStickyBar() {
         <button
           type="button"
           onClick={() => openDrawer('mobile_sticky_bar')}
-          aria-label={totalCount > 0 ? `কার্ট, ${totalCount}টি পণ্য` : 'কার্ট'}
+          aria-label={totalCount > 0 ? `${t('কার্ট', 'Cart')}, ${totalCount} ${t('টি পণ্য', 'items')}` : t('কার্ট', 'Cart')}
           className="relative inline-flex min-w-0 items-center justify-center gap-1 rounded-lg bg-[#14532D] px-2 py-2 text-xs font-semibold text-white shadow-sm active:bg-[#166534] cursor-pointer max-[360px]:px-1.5"
         >
           <ShoppingBag className="h-4 w-4 shrink-0" />
-          <span className="max-[360px]:hidden">কার্ট</span>
+          <span className="max-[360px]:hidden">{t('কার্ট', 'Cart')}</span>
           {totalCount > 0 && (
-            <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#D99A00] px-1 text-[10px] font-bold text-white">
+            <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#D99A00] px-1 text-[10px] font-bold text-[#1F2937]">
               {totalCount}
             </span>
           )}
@@ -48,7 +50,7 @@ export function MobileStickyBar() {
         <ContactChannelButton
           channel="call"
           location="mobile_sticky_bar"
-          label="কল করুন"
+          label={t('কল করুন', 'Call')}
           compact
           className="bg-[#D99A00]/20 text-[#9A6B00] hover:bg-[#D99A00]/30 dark:text-[#FBBF24]"
         />

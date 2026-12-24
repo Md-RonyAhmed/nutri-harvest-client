@@ -37,7 +37,15 @@ function generateOrderId(): string {
   return `NH-${datePart}-${randomPart}`;
 }
 
-export async function createOrderInDb(input: CreateOrderRequestInput): Promise<{
+export async function createOrderInDb(
+  input: CreateOrderRequestInput,
+  options: {
+    initialOrderStatus?: OrderStatus;
+    initialVerificationStatus?: VerificationStatus;
+    actor?: string;
+    historyNote?: string;
+  } = {}
+): Promise<{
   order: OrderDoc;
   duplicate?: boolean;
 }> {
@@ -161,6 +169,8 @@ export async function createOrderInDb(input: CreateOrderRequestInput): Promise<{
 
   const now = new Date().toISOString();
   const orderId = generateOrderId();
+  const orderStatus = options.initialOrderStatus ?? 'PENDING';
+  const verificationStatus = options.initialVerificationStatus ?? 'NOT_CONTACTED';
 
   const orderDoc: OrderDoc = {
     orderId,
@@ -176,8 +186,8 @@ export async function createOrderInDb(input: CreateOrderRequestInput): Promise<{
     deliveryCharge: 0,
     totalAmount: subtotal,
     paymentMethod: 'COD',
-    orderStatus: 'PENDING',
-    verificationStatus: 'NOT_CONTACTED',
+    orderStatus,
+    verificationStatus,
     riskScore,
     riskReasons,
     capiPurchaseSent: false,
@@ -185,11 +195,13 @@ export async function createOrderInDb(input: CreateOrderRequestInput): Promise<{
     history: [
       {
         timestamp: now,
-        actor: 'customer',
-        action: 'ORDER_CREATED',
-        orderStatus: 'PENDING',
-        verificationStatus: 'NOT_CONTACTED',
-        note: 'Customer submitted Cash on Delivery order request.',
+        actor: options.actor ?? 'customer',
+        action: options.actor ? 'ADMIN_ORDER_CREATED' : 'ORDER_CREATED',
+        orderStatus,
+        verificationStatus,
+        note:
+          options.historyNote ??
+          'Customer submitted Cash on Delivery order request.',
       },
     ],
     createdAt: now,

@@ -14,10 +14,13 @@ import { trackEvent } from '@/lib/analytics';
 import { getMediaUrl } from '@/lib/media';
 import { formatBdt } from '@/lib/order';
 import { CategoryDoc, Product } from '@/types/product';
+import { useLanguage } from '@/context/language-context';
+import { getCategoryLabel } from '@/data/category-labels';
 
 type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'newest';
 
 function CatalogProductCard({ product }: { product: Product }) {
+  const { language, t } = useLanguage();
   const { addItem, buyNow } = useOrder();
   const router = useRouter();
   const [selectedVariantId, setSelectedVariantId] = useState(product.variants[0]?.id ?? '');
@@ -51,19 +54,19 @@ function CatalogProductCard({ product }: { product: Product }) {
       >
         <Image
           src={getMediaUrl(product.image)}
-          alt={product.nameBn}
+          alt={language === 'bn' ? product.nameBn : product.nameEn}
           fill
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-          className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+          className="object-contain p-2"
         />
         {product.isCombo && (
           <Badge className="absolute top-2.5 left-2.5 rounded-full bg-[#14532D] px-2.5 py-0.5 text-[11px] font-bold text-white shadow-xs">
-            কম্বো
+            {t('কম্বো', 'Combo')}
           </Badge>
         )}
         {isOutOfStock && (
           <Badge variant="destructive" className="absolute top-2.5 right-2.5 rounded-full text-[11px]">
-            স্টক শেষ
+            {t('স্টক শেষ', 'Out of Stock')}
           </Badge>
         )}
       </Link>
@@ -71,7 +74,7 @@ function CatalogProductCard({ product }: { product: Product }) {
       <CardContent className="flex-1 space-y-2.5 p-4 pb-3">
         <Link href={`/products/${product.slug}`} className="block hover:underline">
           <h2 className="line-clamp-2 text-base font-bold leading-snug text-foreground">
-            {product.nameBn}
+            {language === 'bn' ? product.nameBn : product.nameEn}
           </h2>
         </Link>
 
@@ -100,11 +103,11 @@ function CatalogProductCard({ product }: { product: Product }) {
         {selectedVariant && (
           <div className="flex items-baseline gap-2 pt-0.5">
             <span className="text-lg font-bold text-[#14532D] dark:text-[#4ADE80]">
-              {formatBdt(selectedVariant.price)}
+              {formatBdt(selectedVariant.price, language)}
             </span>
             {selectedVariant.regularPrice && (
               <span className="text-xs text-muted-foreground line-through">
-                {formatBdt(selectedVariant.regularPrice)}
+                {formatBdt(selectedVariant.regularPrice, language)}
               </span>
             )}
           </div>
@@ -122,12 +125,12 @@ function CatalogProductCard({ product }: { product: Product }) {
           {justAdded ? (
             <>
               <Check className="mr-1 h-3.5 w-3.5 text-[#65A30D]" />
-              <span>যোগ হয়েছে</span>
+              <span>{t('যোগ হয়েছে', 'Added')}</span>
             </>
           ) : (
             <>
               <Plus className="mr-1 h-3.5 w-3.5" />
-              <span>কার্টে যোগ</span>
+              <span>{t('কার্টে যোগ', 'Add to Cart')}</span>
             </>
           )}
         </Button>
@@ -138,7 +141,7 @@ function CatalogProductCard({ product }: { product: Product }) {
           className="h-9 rounded-xl bg-[#14532D] text-xs font-semibold text-white hover:bg-[#166534] cursor-pointer"
         >
           <PackagePlus className="mr-1 h-3.5 w-3.5" />
-          <span>অর্ডার করুন</span>
+          <span>{t('অর্ডার করুন', 'Order Now')}</span>
         </Button>
       </CardFooter>
     </Card>
@@ -152,13 +155,24 @@ export function ProductsCatalogClient({
   products: Product[];
   categories: CategoryDoc[];
 }) {
+  const { language, t } = useLanguage();
+  const router = useRouter();
   const searchParams = useSearchParams();
-  const initialCombo = searchParams.get('combo') === 'true';
-  const initialCat = searchParams.get('category') || (initialCombo ? 'combo' : 'all');
-
+  const comboParam = searchParams.get('combo');
+  const categoryParam = searchParams.get('category');
+  const selectedCategory = categoryParam || (comboParam === 'true' ? 'combo' : 'all');
   const [query, setQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>(initialCat);
   const [sortBy, setSortBy] = useState<SortOption>('featured');
+
+  const setSelectedCategory = (category: string) => {
+    const href =
+      category === 'all'
+        ? '/products'
+        : category === 'combo'
+          ? '/products?combo=true'
+          : `/products?category=${encodeURIComponent(category)}`;
+    router.push(href, { scroll: false });
+  };
 
   const nonEmptyCategories = useMemo(
     () =>
@@ -209,10 +223,10 @@ export function ProductsCatalogClient({
             NutriHarvest Catalog
           </p>
           <h1 className="mt-1 text-3xl font-bold text-[#14532D] dark:text-[#4ADE80] sm:text-4xl">
-            সকল প্রাকৃতিক পণ্য ও কম্বো প্যাক
+            {t('সকল প্রাকৃতিক পণ্য ও কম্বো প্যাক', 'All Natural Products & Combo Packs')}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground sm:text-base">
-            সারা বাংলাদেশে ফ্রি হোম ডেলিভারি ও ক্যাশ অন ডেলিভারি সুবিধা।
+            {t('সারা বাংলাদেশে ফ্রি হোম ডেলিভারি ও ক্যাশ অন ডেলিভারি সুবিধা।', 'Free home delivery and cash on delivery across Bangladesh.')}
           </p>
         </div>
 
@@ -223,15 +237,15 @@ export function ProductsCatalogClient({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="পণ্য খুঁজুন (যেমন: Chia, Honey, Oats)..."
-              aria-label="পণ্য খুঁজুন"
+              placeholder={t('পণ্য খুঁজুন (যেমন: Chia, Honey, Oats)...', 'Search products (e.g. Chia, Honey, Oats)...')}
+              aria-label={t('পণ্য খুঁজুন', 'Search products')}
               className="h-10 pl-9 pr-8 rounded-xl bg-card"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery('')}
-                aria-label="সার্চ মুছুন"
+                aria-label={t('সার্চ মুছুন', 'Clear search')}
                 className="absolute top-1/2 right-2.5 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
               >
                 <X className="h-4 w-4" />
@@ -244,13 +258,13 @@ export function ProductsCatalogClient({
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortOption)}
-              aria-label="সাজানোর ধরন"
+              aria-label={t('সাজানোর ধরন', 'Sort products')}
               className="h-10 w-full rounded-xl border border-input bg-card px-3 text-sm font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:w-auto"
             >
-              <option value="featured">ফিচার্ড ও কম্বো প্রথম</option>
-              <option value="price-asc">কম থেকে বেশি দাম</option>
-              <option value="price-desc">বেশি থেকে কম দাম</option>
-              <option value="newest">নতুন পণ্য</option>
+              <option value="featured">{t('ফিচার্ড ও কম্বো প্রথম', 'Featured & Combos First')}</option>
+              <option value="price-asc">{t('কম থেকে বেশি দাম', 'Price: Low to High')}</option>
+              <option value="price-desc">{t('বেশি থেকে কম দাম', 'Price: High to Low')}</option>
+              <option value="newest">{t('নতুন পণ্য', 'Newest')}</option>
             </select>
           </div>
         </div>
@@ -260,46 +274,49 @@ export function ProductsCatalogClient({
         <button
           type="button"
           onClick={() => setSelectedCategory('all')}
+          aria-pressed={selectedCategory === 'all'}
           className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors sm:px-4 sm:py-1.5 sm:text-sm cursor-pointer ${
             selectedCategory === 'all'
               ? 'border-[#14532D] bg-[#14532D] text-white'
               : 'border-border bg-card text-foreground hover:border-[#65A30D]'
           }`}
         >
-          সব পণ্য ({products.length})
+          {t('সব পণ্য', 'All Products')} ({products.length})
         </button>
         <button
           type="button"
           onClick={() => setSelectedCategory('combo')}
+          aria-pressed={selectedCategory === 'combo'}
           className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors sm:px-4 sm:py-1.5 sm:text-sm cursor-pointer ${
             selectedCategory === 'combo'
-              ? 'border-[#D99A00] bg-[#D99A00] text-white'
+              ? 'border-[#D99A00] bg-[#D99A00] text-[#1F2937]'
               : 'border-border bg-card text-foreground hover:border-[#D99A00]'
           }`}
         >
-          কম্বো প্যাক ({products.filter((p) => p.isCombo).length})
+          {t('কম্বো প্যাক', 'Combo Packs')} ({products.filter((p) => p.isCombo).length})
         </button>
         {nonEmptyCategories.map((cat) => (
           <button
             key={cat.slug}
             type="button"
             onClick={() => setSelectedCategory(cat.slug)}
+            aria-pressed={selectedCategory === cat.slug}
             className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors sm:px-4 sm:py-1.5 sm:text-sm cursor-pointer ${
               selectedCategory === cat.slug
                 ? 'border-[#14532D] bg-[#14532D] text-white'
                 : 'border-border bg-card text-foreground hover:border-[#65A30D]'
             }`}
           >
-            {cat.labelBn}
+            {getCategoryLabel(cat, language)}
           </button>
         ))}
       </div>
 
       {filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border bg-card p-12 text-center">
-          <p className="text-lg font-semibold text-foreground">কোনো পণ্য পাওয়া যায়নি</p>
+          <p className="text-lg font-semibold text-foreground">{t('কোনো পণ্য পাওয়া যায়নি', 'No products found')}</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            অন্য কীওয়ার্ড দিয়ে খুঁজুন অথবা সব পণ্য দেখুন।
+            {t('অন্য কীওয়ার্ড দিয়ে খুঁজুন অথবা সব পণ্য দেখুন।', 'Try another keyword or view all products.')}
           </p>
           <Button
             type="button"
@@ -309,7 +326,7 @@ export function ProductsCatalogClient({
             }}
             className="mt-4 bg-[#14532D] text-white hover:bg-[#166534] cursor-pointer"
           >
-            সব পণ্য দেখুন
+            {t('সব পণ্য দেখুন', 'View All Products')}
           </Button>
         </div>
       ) : (

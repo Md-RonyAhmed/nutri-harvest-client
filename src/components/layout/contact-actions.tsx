@@ -6,6 +6,7 @@ import { trackEvent } from '@/lib/analytics';
 import { cn } from '@/lib/utils';
 import { MessengerIcon, WhatsAppIcon } from '@/components/icons/brand-icons';
 import { MessengerLink } from '@/components/layout/messenger-link';
+import { useLanguage } from '@/context/language-context';
 
 interface ContactChannelButtonProps {
   channel: 'whatsapp' | 'messenger' | 'call';
@@ -24,6 +25,7 @@ export function ContactChannelButton({
   className,
   compact = false,
 }: ContactChannelButtonProps) {
+  const { t } = useLanguage();
   const href =
     channel === 'whatsapp'
       ? buildInquiryWhatsAppUrl(productName)
@@ -38,7 +40,7 @@ export function ContactChannelButton({
   if (!href) {
     return (
       <span
-        title="যোগাযোগের তথ্য কনফিগার করা হচ্ছে"
+        title={t('যোগাযোগের তথ্য কনফিগার করা হচ্ছে', 'Contact details are being configured')}
         aria-label={label}
         className={cn(
           'inline-flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-border bg-card/70 px-3 py-2 text-xs font-medium text-muted-foreground cursor-not-allowed',

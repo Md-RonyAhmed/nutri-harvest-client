@@ -7,7 +7,7 @@ import { siteConfig } from '@/config/site';
 import { getOrderForSuccessPage } from '@/lib/services/orders';
 
 export const metadata: Metadata = {
-  title: `অর্ডার রিকোয়েস্ট গৃহীত | ${siteConfig.brandName}`,
+  title: `Order Request Received | ${siteConfig.brandName}`,
   robots: { index: false, follow: false },
 };
 
@@ -26,7 +26,7 @@ export default async function OrderSuccessPage({
   return (
     <>
       <Header />
-      <main className="flex-1 bg-background">
+      <main id="main-content" tabIndex={-1} className="scroll-mt-20 flex-1 bg-background">
         <OrderReceiptClient order={order} />
       </main>
       <Footer />

@@ -1,8 +1,9 @@
 import { BD_DISTRICTS } from '@/data/districts';
 import { CartItem, OrderFormInput, OrderValidationErrors } from '@/types/order';
+import type { Language } from '@/context/language-context';
 
-export function formatBdt(amount: number | null): string {
-  if (amount === null) return 'মূল্য কনফার্মযোগ্য';
+export function formatBdt(amount: number | null, language: Language = 'bn'): string {
+  if (amount === null) return language === 'bn' ? 'মূল্য কনফার্মযোগ্য' : 'Price to be confirmed';
   return `৳${amount.toLocaleString('en-BD')}`;
 }
 

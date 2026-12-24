@@ -3,6 +3,10 @@ import { requireAdmin } from '@/lib/auth';
 import { getDb, isDatabaseConfigured } from '@/lib/db';
 import { seedCatalogIfEmpty } from '@/lib/services/products';
 import {
+  getStorefrontAnalyticsStats,
+  getUncontactedAbandonedCheckouts,
+} from '@/lib/services/storefront-analytics';
+import {
   AuditLogItem,
   CustomerInsightItem,
   DailyMetricPoint,
@@ -42,10 +46,18 @@ export async function GET() {
     const ordersCol = db.collection<OrderDoc>('orders');
     const productsCol = db.collection<Product>('products');
 
-    const [allOrdersRaw, allProductsRaw, auditLogsRaw] = await Promise.all([
+    const [
+      allOrdersRaw,
+      allProductsRaw,
+      auditLogsRaw,
+      storefrontAnalytics,
+      abandonedCheckoutContacts,
+    ] = await Promise.all([
       ordersCol.find({}).sort({ createdAt: -1 }).toArray(),
       productsCol.find({}).toArray(),
       db.collection('auditLogs').find({}).sort({ createdAt: -1 }).limit(15).toArray(),
+      getStorefrontAnalyticsStats(),
+      getUncontactedAbandonedCheckouts(),
     ]);
 
     const orders = allOrdersRaw.map((o) => {
@@ -225,6 +237,8 @@ export async function GET() {
 
     return NextResponse.json({
       stats,
+      storefrontAnalytics,
+      abandonedCheckoutContacts,
       dailySeries: Array.from(dailyMap.values()),
       statusBreakdown,
       topProducts,

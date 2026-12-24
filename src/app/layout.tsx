@@ -1,22 +1,24 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { Geist_Mono, Hind_Siliguri, Plus_Jakarta_Sans } from 'next/font/google';
+import { Geist_Mono, Inter, Noto_Serif_Bengali } from 'next/font/google';
 import { TrackingScripts } from '@/components/analytics/tracking-scripts';
 import { ScrollManager } from '@/components/layout/scroll-manager';
+import { SkipLink } from '@/components/layout/skip-link';
 import { StorefrontRealtimeSync } from '@/components/realtime/storefront-realtime-sync';
 import { siteConfig } from '@/config/site';
 import { OrderProvider } from '@/context/order-context';
+import { LanguageProvider } from '@/context/language-context';
 import './globals.css';
 
-const hindSiliguri = Hind_Siliguri({
-  variable: '--font-hind-siliguri',
+const notoSerifBengali = Noto_Serif_Bengali({
+  variable: '--font-noto-serif-bengali',
   subsets: ['bengali', 'latin'],
   weight: ['400', '500', '600', '700'],
   display: 'swap',
 });
 
-const plusJakarta = Plus_Jakarta_Sans({
-  variable: '--font-jakarta',
+const inter = Inter({
+  variable: '--font-inter',
   subsets: ['latin'],
   weight: ['400', '500', '600', '700'],
   display: 'swap',
@@ -25,12 +27,13 @@ const plusJakarta = Plus_Jakarta_Sans({
 const geistMono = Geist_Mono({
   variable: '--font-geist-mono',
   subsets: ['latin'],
+  preload: false,
 });
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.siteUrl),
-  title: `${siteConfig.brandName} — ${siteConfig.primarySlogan} | প্রাকৃতিক ও পুষ্টিকর খাদ্যপণ্য`,
-  description: siteConfig.descriptionBn,
+  title: `${siteConfig.brandName} — ${siteConfig.primarySlogan} | Natural & Nutritious Foods`,
+  description: siteConfig.descriptionEn,
   keywords: [
     'NutriHarvest',
     'Pure Food Better Living',
@@ -44,7 +47,7 @@ export const metadata: Metadata = {
     'Healthy Food Bangladesh',
   ],
   icons: {
-    icon: '/images/nutriharvest-logo.jpg',
+    icon: '/icon.svg',
     apple: '/images/nutriharvest-logo.jpg',
   },
   alternates: {
@@ -52,11 +55,11 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: 'website',
-    locale: 'bn_BD',
+    locale: 'en_US',
     url: siteConfig.siteUrl,
     siteName: siteConfig.brandName,
-    title: `${siteConfig.brandName} — ${siteConfig.supportingBengaliLine}`,
-    description: siteConfig.descriptionBn,
+    title: `${siteConfig.brandName} — ${siteConfig.supportingEnglishLine}`,
+    description: siteConfig.descriptionEn,
     images: [
       {
         url: '/images/nutriharvest-banner-ref.jpg',
@@ -69,7 +72,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: `${siteConfig.brandName} — ${siteConfig.primarySlogan}`,
-    description: siteConfig.descriptionBn,
+    description: siteConfig.descriptionEn,
     images: ['/images/nutriharvest-banner-ref.jpg'],
   },
 };
@@ -79,7 +82,7 @@ const jsonLd = {
   '@type': 'Organization',
   name: siteConfig.brandName,
   slogan: siteConfig.primarySlogan,
-  description: siteConfig.descriptionBn,
+  description: siteConfig.descriptionEn,
   url: siteConfig.siteUrl,
   logo: `${siteConfig.siteUrl}/images/nutriharvest-logo.jpg`,
   areaServed: {
@@ -93,7 +96,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
     <html
       lang="bn"
       suppressHydrationWarning
-      className={`${hindSiliguri.variable} ${plusJakarta.variable} ${geistMono.variable} h-full scroll-smooth antialiased`}
+      className={`${notoSerifBengali.variable} ${inter.variable} ${geistMono.variable} h-full scroll-smooth antialiased`}
     >
       <head>
         <script
@@ -110,12 +113,15 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
-        <TrackingScripts />
-        <StorefrontRealtimeSync />
-        <Suspense fallback={null}>
-          <ScrollManager />
-        </Suspense>
-        <OrderProvider>{children}</OrderProvider>
+        <LanguageProvider>
+          <SkipLink />
+          <TrackingScripts />
+          <StorefrontRealtimeSync enabled={process.env.VERCEL === '1'} />
+          <Suspense fallback={null}>
+            <ScrollManager />
+          </Suspense>
+          <OrderProvider>{children}</OrderProvider>
+        </LanguageProvider>
       </body>
     </html>
   );

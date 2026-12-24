@@ -14,8 +14,10 @@ import {
 import { useOrder } from '@/context/order-context';
 import { getMediaUrl } from '@/lib/media';
 import { formatBdt } from '@/lib/order';
+import { useLanguage } from '@/context/language-context';
 
 export function OrderDrawer() {
+  const { language, t } = useLanguage();
   const {
     items,
     totalCount,
@@ -36,10 +38,10 @@ export function OrderDrawer() {
         <SheetHeader className="border-b border-border bg-card px-5 py-4 text-left">
           <SheetTitle className="flex items-center gap-2 text-xl font-bold text-[#14532D] dark:text-[#4ADE80]">
             <ShoppingBag className="h-5 w-5 text-[#65A30D]" />
-            <span>আপনার কার্ট ({totalCount})</span>
+            <span>{t('আপনার কার্ট', 'Your Cart')} ({totalCount})</span>
           </SheetTitle>
           <SheetDescription className="text-sm text-muted-foreground">
-            পছন্দের পণ্য যাচাই করে চেকআউট পেজে যান।
+            {t('পছন্দের পণ্য যাচাই করে চেকআউট পেজে যান।', 'Review your items and proceed to checkout.')}
           </SheetDescription>
         </SheetHeader>
 
@@ -48,17 +50,17 @@ export function OrderDrawer() {
             <div className="rounded-2xl border border-dashed border-border bg-card p-8 text-center">
               <ShoppingBag className="mx-auto h-12 w-12 text-[#65A30D]/60" />
               <p className="mt-3 text-lg font-semibold text-foreground">
-                আপনার কার্ট এখনো খালি
+                {t('আপনার কার্ট এখনো খালি', 'Your cart is empty')}
               </p>
               <p className="mt-1 text-sm text-muted-foreground">
-                পছন্দের কম্বো প্যাক বা পণ্য বেছে নিয়ে কার্টে যোগ করুন।
+                {t('পছন্দের কম্বো প্যাক বা পণ্য বেছে নিয়ে কার্টে যোগ করুন।', 'Choose products or combo packs and add them to your cart.')}
               </p>
               <Link
                 href="/products"
                 onClick={closeDrawer}
                 className="mt-5 inline-flex h-11 items-center justify-center rounded-xl bg-[#14532D] px-6 text-base font-semibold text-white hover:bg-[#166534]"
               >
-                সব পণ্য দেখুন
+                {t('সব পণ্য দেখুন', 'View All Products')}
               </Link>
             </div>
           ) : (
@@ -72,17 +74,17 @@ export function OrderDrawer() {
                     <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-border bg-background p-1">
                       <Image
                         src={getMediaUrl(item.image ?? '/images/nutriharvest-logo.jpg')}
-                        alt={item.nameBn}
+                        alt={language === 'bn' ? item.nameBn : item.nameEn}
                         fill
                         sizes="64px"
                         className="object-contain"
                       />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-bold text-foreground">{item.nameBn}</p>
+                      <p className="truncate text-sm font-bold text-foreground">{language === 'bn' ? item.nameBn : item.nameEn}</p>
                       <p className="text-xs text-muted-foreground">{item.variantLabel}</p>
                       <p className="mt-0.5 text-sm font-semibold text-[#14532D] dark:text-[#4ADE80]">
-                        {formatBdt(item.unitPrice)}
+                        {formatBdt(item.unitPrice, language)}
                       </p>
                     </div>
                   </div>
@@ -91,7 +93,7 @@ export function OrderDrawer() {
                     <div className="inline-flex items-center rounded-lg border border-border bg-background">
                       <button
                         type="button"
-                        aria-label="পরিমাণ কমান"
+                        aria-label={t('পরিমাণ কমান', 'Decrease quantity')}
                         onClick={() => updateQuantity(item.productId, item.variantId, -1)}
                         className="inline-flex h-8 w-8 items-center justify-center text-foreground hover:bg-secondary cursor-pointer"
                       >
@@ -102,7 +104,7 @@ export function OrderDrawer() {
                       </span>
                       <button
                         type="button"
-                        aria-label="পরিমাণ বাড়ান"
+                        aria-label={t('পরিমাণ বাড়ান', 'Increase quantity')}
                         onClick={() => updateQuantity(item.productId, item.variantId, 1)}
                         disabled={item.quantity >= 50}
                         className="inline-flex h-8 w-8 items-center justify-center text-foreground hover:bg-secondary cursor-pointer"
@@ -114,12 +116,12 @@ export function OrderDrawer() {
                     <div className="flex items-center gap-3">
                       <span className="text-sm font-bold text-foreground">
                         {item.unitPrice !== null
-                          ? formatBdt(item.unitPrice * item.quantity)
-                          : 'কনফার্মযোগ্য'}
+                          ? formatBdt(item.unitPrice * item.quantity, language)
+                          : t('কনফার্মযোগ্য', 'To be confirmed')}
                       </span>
                       <button
                         type="button"
-                        aria-label="পণ্য মুছুন"
+                        aria-label={t('পণ্য মুছুন', 'Remove item')}
                         onClick={() => removeItem(item.productId, item.variantId)}
                         className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-destructive hover:bg-destructive/10 cursor-pointer"
                       >
@@ -137,13 +139,13 @@ export function OrderDrawer() {
           <div className="border-t border-border bg-card p-5 space-y-3">
             <div className="flex items-center gap-2 rounded-xl border border-[#65A30D]/35 bg-[#EEF5E6] px-3 py-2 text-xs font-semibold text-[#14532D] dark:bg-[#1E2E26] dark:text-[#86EFAC]">
               <Truck className="h-4 w-4 shrink-0" />
-              <span>সারা বাংলাদেশে ফ্রি ডেলিভারি (Cash on Delivery)</span>
+              <span>{t('সারা বাংলাদেশে ফ্রি ডেলিভারি (Cash on Delivery)', 'Free delivery across Bangladesh (Cash on Delivery)')}</span>
             </div>
 
             <div className="flex items-center justify-between text-base font-bold text-foreground">
-              <span>সাবটোটাল ({totalCount}টি পণ্য)</span>
+              <span>{t('সাবটোটাল', 'Subtotal')} ({totalCount} {t('টি পণ্য', 'items')})</span>
               <span className="text-xl text-[#14532D] dark:text-[#4ADE80]">
-                {hasUnpricedItems && subtotal === 0 ? 'কনফার্মযোগ্য' : formatBdt(subtotal)}
+                {hasUnpricedItems && subtotal === 0 ? t('কনফার্মযোগ্য', 'To be confirmed') : formatBdt(subtotal, language)}
               </span>
             </div>
 
@@ -154,14 +156,14 @@ export function OrderDrawer() {
                 onClick={closeDrawer}
                 className="h-11 rounded-xl font-semibold cursor-pointer"
               >
-                কেনাকাটা চালান
+                {t('কেনাকাটা চালান', 'Continue Shopping')}
               </Button>
               <Link
                 href="/checkout"
                 onClick={closeDrawer}
                 className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#14532D] px-4 text-sm font-bold text-white shadow-sm hover:bg-[#166534]"
               >
-                <span>চেকআউট করুন</span>
+                <span>{t('চেকআউট করুন', 'Checkout')}</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </div>

@@ -11,9 +11,9 @@ import { siteConfig } from '@/config/site';
 import { getActiveCategories, getActiveProducts } from '@/lib/services/products';
 
 export const metadata: Metadata = {
-  title: `সকল পণ্য ও কম্বো প্যাক | ${siteConfig.brandName}`,
+  title: `All Products & Combo Packs | ${siteConfig.brandName}`,
   description:
-    'NutriHarvest-এর সকল প্রাকৃতিক ও পুষ্টিকর খাদ্যপণ্য—কম্বো প্যাক, চিয়া সিডস, রোল্ড ওটস, খাঁটি মধু ও মিক্সড নাটস। সারা বাংলাদেশে ফ্রি ডেলিভারি।',
+    'Explore all NutriHarvest natural and nutritious foods, including combo packs, chia seeds, rolled oats, pure honey, and mixed nuts, with free delivery across Bangladesh.',
   alternates: {
     canonical: `${siteConfig.siteUrl}/products`,
   },
@@ -32,7 +32,7 @@ export default function ProductsPage() {
   return (
     <>
       <Header />
-      <main className="flex-1 bg-background">
+      <main id="main-content" tabIndex={-1} className="scroll-mt-20 flex-1 bg-background">
         <Suspense fallback={<ProductsGridSkeleton />}>
           <ProductsListLoader />
         </Suspense>

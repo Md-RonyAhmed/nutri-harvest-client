@@ -1,3 +1,5 @@
+'use client';
+
 import {
   Accordion,
   AccordionContent,
@@ -5,8 +7,10 @@ import {
   AccordionTrigger,
 } from '@/components/ui/accordion';
 import { FAQ_ITEMS } from '@/data/faq';
+import { useLanguage } from '@/context/language-context';
 
 export function FaqSection() {
+  const { t } = useLanguage();
   return (
     <section
       id="faq"
@@ -18,7 +22,7 @@ export function FaqSection() {
             Frequently Asked Questions
           </p>
           <h2 className="mt-1 text-3xl font-bold text-[#14532D] dark:text-[#4ADE80] sm:text-4xl">
-            সাধারণ প্রশ্ন ও উত্তর
+            {t('সাধারণ প্রশ্ন ও উত্তর', 'Frequently Asked Questions')}
           </h2>
         </div>
 
@@ -30,10 +34,10 @@ export function FaqSection() {
               className="rounded-xl border border-border bg-background px-4"
             >
               <AccordionTrigger className="py-4 text-left text-base font-semibold text-[#14532D] hover:no-underline dark:text-foreground cursor-pointer">
-                {item.questionBn}
+                {t(item.questionBn, item.questionEn)}
               </AccordionTrigger>
               <AccordionContent className="pb-4 text-base leading-relaxed text-muted-foreground">
-                {item.answerBn}
+                {t(item.answerBn, item.answerEn)}
               </AccordionContent>
             </AccordionItem>
           ))}

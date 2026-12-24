@@ -64,3 +64,9 @@ export const BD_DISTRICTS: string[] = [
   'খাগড়াছড়ি (Khagrachhari)',
   'রাঙ্গামাটি (Rangamati)',
 ];
+
+export function getDistrictLabel(district: string, language: 'bn' | 'en'): string {
+  if (language === 'bn') return district;
+  const englishName = district.match(/\(([^()]*)\)\s*$/)?.[1];
+  return englishName || district;
+}

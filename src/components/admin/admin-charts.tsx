@@ -4,9 +4,10 @@ import { useMemo, useState } from 'react';
 import { formatBdt } from '@/lib/order';
 import { DailyMetricPoint, StatusBreakdownItem } from '@/types/admin';
 import { OrderStatus } from '@/types/order';
+import { useLanguage } from '@/context/language-context';
 
 const STATUS_COLORS: Record<OrderStatus, { label: string; bar: string; badge: string }> = {
-  PENDING: { label: 'Pending', bar: 'bg-[#D99A00]', badge: 'bg-[#D99A00]/15 text-[#D99A00]' },
+  PENDING: { label: 'Pending', bar: 'bg-[#D99A00]', badge: 'bg-[#D99A00]/15 text-[#9A6B00] dark:text-[#FBBF24]' },
   CONTACTING: { label: 'Contacting', bar: 'bg-blue-500', badge: 'bg-blue-500/15 text-blue-500' },
   CONFIRMED: { label: 'Confirmed', bar: 'bg-emerald-500', badge: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' },
   PROCESSING: { label: 'Processing', bar: 'bg-teal-500', badge: 'bg-teal-500/15 text-teal-600 dark:text-teal-400' },
@@ -17,6 +18,7 @@ const STATUS_COLORS: Record<OrderStatus, { label: string; bar: string; badge: st
 };
 
 export function RevenueTrendChart({ series }: { series: DailyMetricPoint[] }) {
+  const { language, t } = useLanguage();
   const [range, setRange] = useState<7 | 14 | 30>(14);
   const [metric, setMetric] = useState<'revenue' | 'orders'>('revenue');
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
@@ -50,12 +52,14 @@ export function RevenueTrendChart({ series }: { series: DailyMetricPoint[] }) {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h3 className="text-base font-bold text-foreground">
-            {metric === 'revenue' ? 'রাজস্ব ও পাইপলাইন ট্রেন্ড' : 'দৈনিক অর্ডার ট্রেন্ড'}
+            {metric === 'revenue'
+              ? t('রাজস্ব ও পাইপলাইন ট্রেন্ড', 'Revenue & Pipeline Trend')
+              : t('দৈনিক অর্ডার ট্রেন্ড', 'Daily Order Trend')}
           </h3>
           <p className="text-xs text-muted-foreground">
             {metric === 'revenue'
-              ? `Delivered: ${formatBdt(totalDelivered)} • Pipeline: ${formatBdt(totalPipeline)}`
-              : `মোট অর্ডার: ${totalOrdersCount}টি (গত ${range} দিন)`}
+              ? `${t('Delivered:', 'Delivered:')} ${formatBdt(totalDelivered, language)} • ${t('Pipeline:', 'Pipeline:')} ${formatBdt(totalPipeline, language)}`
+              : t(`মোট অর্ডার: ${totalOrdersCount}টি (গত ${range} দিন)`, `Total Orders: ${totalOrdersCount} (last ${range} days)`)}
           </p>
         </div>
 
@@ -106,13 +110,13 @@ export function RevenueTrendChart({ series }: { series: DailyMetricPoint[] }) {
             <span className="text-muted-foreground">
               Orders: <strong className="text-foreground">{activePoint.orders}</strong> • Delivered:{' '}
               <strong className="text-[#14532D] dark:text-[#4ADE80]">
-                {formatBdt(activePoint.deliveredRevenue)}
+                {formatBdt(activePoint.deliveredRevenue, language)}
               </strong>{' '}
-              • Pipeline: <strong className="text-[#D99A00]">{formatBdt(activePoint.pipelineRevenue)}</strong>
+              • {t('Pipeline:', 'Pipeline:')} <strong className="text-[#9A6B00] dark:text-[#FBBF24]">{formatBdt(activePoint.pipelineRevenue, language)}</strong>
             </span>
           </>
         ) : (
-          <span className="text-muted-foreground">বিস্তারিত দেখতে যেকোনো বার-এ মাউস রাখুন</span>
+          <span className="text-muted-foreground">{t('বিস্তারিত দেখতে যেকোনো বার-এ মাউস রাখুন', 'Hover over a bar to see details')}</span>
         )}
       </div>
 
@@ -158,11 +162,11 @@ export function RevenueTrendChart({ series }: { series: DailyMetricPoint[] }) {
       <div className="flex items-center gap-4 text-xs text-muted-foreground">
         <span className="flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-xs bg-[#14532D] dark:bg-[#22C55E]" />
-          {metric === 'revenue' ? 'Delivered Revenue' : 'Delivered Orders'}
+          {metric === 'revenue' ? t('Delivered Revenue', 'Delivered Revenue') : t('Delivered Orders', 'Delivered Orders')}
         </span>
         <span className="flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-xs bg-[#D99A00]/65" />
-          {metric === 'revenue' ? 'Active Pipeline' : 'Other Orders'}
+          {metric === 'revenue' ? t('Active Pipeline', 'Active Pipeline') : t('Other Orders', 'Other Orders')}
         </span>
       </div>
     </div>
@@ -176,11 +180,12 @@ export function OrderStatusBreakdownChart({
   breakdown: StatusBreakdownItem[];
   totalOrders: number;
 }) {
+  const { language, t } = useLanguage();
   return (
     <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
       <div>
-        <h3 className="text-base font-bold text-foreground">অর্ডার স্ট্যাটাস বিভাজন</h3>
-        <p className="text-xs text-muted-foreground">মোট {totalOrders}টি অর্ডারের বর্তমান অবস্থা</p>
+        <h3 className="text-base font-bold text-foreground">{t('অর্ডার স্ট্যাটাস বিভাজন', 'Order Status Breakdown')}</h3>
+        <p className="text-xs text-muted-foreground">{t(`মোট ${totalOrders}টি অর্ডারের বর্তমান অবস্থা`, `Current status of ${totalOrders} orders`)}</p>
       </div>
 
       <div className="space-y-3">
@@ -195,7 +200,7 @@ export function OrderStatusBreakdownChart({
                 </span>
                 <span className="text-muted-foreground">
                   <strong className="text-foreground">{item.count}</strong> ({pct}%) •{' '}
-                  {formatBdt(item.amount)}
+                  {formatBdt(item.amount, language)}
                 </span>
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">

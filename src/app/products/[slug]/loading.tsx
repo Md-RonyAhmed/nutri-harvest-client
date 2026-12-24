@@ -6,7 +6,7 @@ export default function ProductDetailLoading() {
   return (
     <>
       <Header />
-      <main className="flex-1 bg-background">
+      <main id="main-content" tabIndex={-1} className="scroll-mt-20 flex-1 bg-background">
         <ProductDetailSkeleton />
       </main>
       <Footer />

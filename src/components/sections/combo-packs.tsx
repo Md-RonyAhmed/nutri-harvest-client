@@ -12,8 +12,11 @@ import { useOrder } from '@/context/order-context';
 import { getMediaUrl } from '@/lib/media';
 import { formatBdt } from '@/lib/order';
 import { Product } from '@/types/product';
+import { useLanguage } from '@/context/language-context';
+import { getEnglishProductCopy } from '@/data/product-copy-en';
 
 export function ComboPacksSection({ combos }: { combos: Product[] }) {
+  const { language, t } = useLanguage();
   const { addItem, buyNow } = useOrder();
   const router = useRouter();
   const [addedId, setAddedId] = useState<string | null>(null);
@@ -40,14 +43,14 @@ export function ComboPacksSection({ combos }: { combos: Product[] }) {
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
         <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-wider text-[#D99A00] sm:text-sm">
-              Nutrition &amp; Combo Packs
+            <p className="text-xs font-bold uppercase tracking-wider text-[#9A6B00] dark:text-[#FBBF24] sm:text-sm">
+              {t('নিউট্রিশন ও কম্বো প্যাক', 'Nutrition & Combo Packs')}
             </p>
             <h2 className="mt-1 text-2xl font-bold text-[#14532D] dark:text-[#4ADE80] sm:text-4xl">
-              সেরা নিউট্রিশন ও ফ্যামিলি কম্বো প্যাক
+              {t('সেরা নিউট্রিশন ও ফ্যামিলি কম্বো প্যাক', 'Best Nutrition & Family Combo Packs')}
             </h2>
             <p className="mt-1.5 text-sm text-muted-foreground sm:text-base">
-              সারা বাংলাদেশে ফ্রি ডেলিভারি ও আকর্ষণীয় কম্বো অফার।
+              {t('সারা বাংলাদেশে ফ্রি ডেলিভারি ও আকর্ষণীয় কম্বো অফার।', 'Free delivery nationwide and attractive combo offers.')}
             </p>
           </div>
 
@@ -55,7 +58,7 @@ export function ComboPacksSection({ combos }: { combos: Product[] }) {
             href="/products?combo=true"
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#14532D] hover:underline dark:text-[#4ADE80]"
           >
-            <span>সব কম্বো দেখুন</span>
+            <span>{t('সব কম্বো দেখুন', 'View All Combos')}</span>
             <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
@@ -80,18 +83,18 @@ export function ComboPacksSection({ combos }: { combos: Product[] }) {
                 >
                   <Image
                     src={getMediaUrl(combo.image)}
-                    alt={combo.nameBn}
+                    alt={language === 'bn' ? combo.nameBn : combo.nameEn}
                     fill
                     sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 20vw"
-                    className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                    className="object-contain p-2"
                   />
                   {savings && savings > 0 ? (
                     <Badge className="absolute top-2.5 left-2.5 rounded-full bg-[#14532D] px-2.5 py-0.5 text-[11px] font-bold text-white shadow-xs">
-                      সাশ্রয় ৳{savings.toLocaleString('en-BD')}
+                      {t('সাশ্রয়', 'Save')} ৳{savings.toLocaleString('en-BD')}
                     </Badge>
-                  ) : combo.badgeBn ? (
-                    <Badge className="absolute top-2.5 left-2.5 rounded-full bg-[#D99A00] px-2.5 py-0.5 text-[11px] font-bold text-white shadow-xs">
-                      {combo.badgeBn}
+                  ) : (language === 'bn' ? combo.badgeBn : getEnglishProductCopy(combo).badge) ? (
+                    <Badge className="absolute top-2.5 left-2.5 rounded-full bg-[#D99A00] px-2.5 py-0.5 text-[11px] font-bold text-[#1F2937] shadow-xs">
+                      {language === 'bn' ? combo.badgeBn : getEnglishProductCopy(combo).badge}
                     </Badge>
                   ) : null}
                 </Link>
@@ -99,18 +102,18 @@ export function ComboPacksSection({ combos }: { combos: Product[] }) {
                 <CardContent className="flex-1 space-y-2 p-4 pb-3">
                   <Link href={`/products/${combo.slug}`} className="block hover:underline">
                     <h3 className="line-clamp-2 text-base font-bold leading-snug text-foreground">
-                      {combo.nameBn}
+                      {language === 'bn' ? combo.nameBn : combo.nameEn}
                     </h3>
                   </Link>
 
                   {variant && (
                     <div className="flex items-baseline gap-2 pt-0.5">
                       <span className="text-xl font-bold text-[#14532D] dark:text-[#4ADE80]">
-                        {formatBdt(variant.price)}
+                        {formatBdt(variant.price, language)}
                       </span>
                       {variant.regularPrice && (
                         <span className="text-xs text-muted-foreground line-through">
-                          {formatBdt(variant.regularPrice)}
+                          {formatBdt(variant.regularPrice, language)}
                         </span>
                       )}
                     </div>
@@ -127,12 +130,12 @@ export function ComboPacksSection({ combos }: { combos: Product[] }) {
                     {isJustAdded ? (
                       <>
                         <Check className="mr-1 h-3.5 w-3.5 text-[#65A30D]" />
-                        <span>যোগ হয়েছে</span>
+                        <span>{t('যোগ হয়েছে', 'Added')}</span>
                       </>
                     ) : (
                       <>
                         <ShoppingBag className="mr-1 h-3.5 w-3.5" />
-                        <span>কার্টে যোগ</span>
+                        <span>{t('কার্টে যোগ', 'Add to Cart')}</span>
                       </>
                     )}
                   </Button>
@@ -142,7 +145,7 @@ export function ComboPacksSection({ combos }: { combos: Product[] }) {
                     className="h-9 rounded-xl bg-[#14532D] text-xs font-semibold text-white hover:bg-[#166534] cursor-pointer"
                   >
                     <PackagePlus className="mr-1 h-3.5 w-3.5" />
-                    <span>অর্ডার করুন</span>
+                    <span>{t('অর্ডার করুন', 'Order Now')}</span>
                   </Button>
                 </CardFooter>
               </Card>

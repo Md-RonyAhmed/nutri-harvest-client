@@ -42,6 +42,22 @@ export interface DashboardStats {
   highRiskOrders: number;
 }
 
+export interface StorefrontAnalyticsStats {
+  visitorSessions: number;
+  pageViews: number;
+  addToCartActions: number;
+  checkoutFormStarts: number;
+  unsubmittedCheckouts: number;
+}
+
+export interface AbandonedCheckoutContact {
+  visitorId: string;
+  name: string;
+  phone: string;
+  collectedAt: string;
+  lastUpdatedAt: string;
+}
+
 export interface DailyMetricPoint {
   date: string;
   label: string;

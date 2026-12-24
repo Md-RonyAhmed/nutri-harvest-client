@@ -19,8 +19,10 @@ const CART_STORAGE_KEY = 'nutriharvest_cart_v1';
 const EMPTY_CART: CartItem[] = [];
 
 const cartListeners = new Set<() => void>();
+const cartHydrationListeners = new Set<() => void>();
 let cachedRaw: string | null = null;
 let cachedItems: CartItem[] = EMPTY_CART;
+let cartHydrated = false;
 
 function readCartSnapshot(): CartItem[] {
   if (typeof window === 'undefined') return EMPTY_CART;
@@ -42,6 +44,26 @@ function readCartSnapshot(): CartItem[] {
 
 function getServerSnapshot(): CartItem[] {
   return EMPTY_CART;
+}
+
+function getCartHydrationSnapshot(): boolean {
+  return cartHydrated;
+}
+
+function getServerCartHydrationSnapshot(): boolean {
+  return false;
+}
+
+function subscribeToCartHydration(listener: () => void): () => void {
+  cartHydrationListeners.add(listener);
+  queueMicrotask(() => {
+    if (cartHydrated) return;
+    cartHydrated = true;
+    cartHydrationListeners.forEach((notify) => notify());
+  });
+  return () => {
+    cartHydrationListeners.delete(listener);
+  };
 }
 
 function subscribeToCart(listener: () => void): () => void {
@@ -79,6 +101,7 @@ function writeCart(nextItems: CartItem[]) {
 
 interface OrderContextValue {
   items: CartItem[];
+  isHydrated: boolean;
   totalCount: number;
   subtotal: number;
   hasUnpricedItems: boolean;
@@ -97,6 +120,11 @@ const OrderContext = createContext<OrderContextValue | null>(null);
 export function OrderProvider({ children }: { children: React.ReactNode }) {
   const items = useSyncExternalStore(subscribeToCart, readCartSnapshot, getServerSnapshot);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const isHydrated = useSyncExternalStore(
+    subscribeToCartHydration,
+    getCartHydrationSnapshot,
+    getServerCartHydrationSnapshot
+  );
   const checkoutTrackedRef = useRef(false);
 
   const totals = useMemo(() => calculateCartTotals(items), [items]);
@@ -246,6 +274,7 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<OrderContextValue>(
     () => ({
       items,
+      isHydrated,
       totalCount: totals.totalCount,
       subtotal: totals.subtotal,
       hasUnpricedItems: totals.hasUnpricedItems,
@@ -258,7 +287,7 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
       removeItem,
       clearCart,
     }),
-    [items, totals, isDrawerOpen, openDrawer, closeDrawer, addItem, buyNow, updateQuantity, removeItem, clearCart]
+    [items, isHydrated, totals, isDrawerOpen, openDrawer, closeDrawer, addItem, buyNow, updateQuantity, removeItem, clearCart]
   );
 
   return <OrderContext.Provider value={value}>{children}</OrderContext.Provider>;

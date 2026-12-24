@@ -1,7 +1,113 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/auth';
-import { getDb, isDatabaseConfigured } from '@/lib/db';
+import { isDatabaseConfigured, getDb } from '@/lib/db';
+import { emitRealtimeEvent } from '@/lib/realtime';
+import { createOrderInDb } from '@/lib/services/orders';
+import { updateAbandonedCheckoutStatus } from '@/lib/services/storefront-analytics';
 import { OrderDoc } from '@/types/order';
+
+const UUID_PATTERN = /^[\da-f]{8}-([\da-f]{4}-){3}[\da-f]{12}$/i;
+
+export async function POST(request: NextRequest) {
+  let admin;
+  try {
+    admin = await requireAdmin();
+  } catch {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  if (!isDatabaseConfigured()) {
+    return NextResponse.json({ error: 'Database not configured' }, { status: 503 });
+  }
+
+  try {
+    const body: unknown = await request.json();
+    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+      return NextResponse.json({ error: 'Invalid request.' }, { status: 400 });
+    }
+    const data = body as Record<string, unknown>;
+    const allowedFields = new Set([
+      'visitorId',
+      'idempotencyKey',
+      'customerName',
+      'phone',
+      'district',
+      'address',
+      'items',
+    ]);
+    if (
+      Object.keys(data).some((key) => !allowedFields.has(key)) ||
+      typeof data.visitorId !== 'string' ||
+      !UUID_PATTERN.test(data.visitorId) ||
+      typeof data.idempotencyKey !== 'string' ||
+      !UUID_PATTERN.test(data.idempotencyKey) ||
+      typeof data.customerName !== 'string' ||
+      typeof data.phone !== 'string' ||
+      typeof data.district !== 'string' ||
+      typeof data.address !== 'string' ||
+      !Array.isArray(data.items) ||
+      data.items.length === 0 ||
+      data.items.length > 50 ||
+      !data.items.every(
+        (item) =>
+          typeof item === 'object' &&
+          item !== null &&
+          !Array.isArray(item) &&
+          typeof item.productId === 'string' &&
+          typeof item.variantId === 'string' &&
+          typeof item.quantity === 'number'
+      )
+    ) {
+      return NextResponse.json({ error: 'Invalid order details.' }, { status: 400 });
+    }
+
+    const result = await createOrderInDb(
+      {
+        customerName: data.customerName,
+        phone: data.phone,
+        district: data.district,
+        address: data.address,
+        idempotencyKey: data.idempotencyKey,
+        items: data.items,
+      },
+      {
+        initialOrderStatus: 'CONFIRMED',
+        initialVerificationStatus: 'CUSTOMER_VERIFIED',
+        actor: admin.email,
+        historyNote: 'Order confirmed by phone from an incomplete checkout follow-up.',
+      }
+    );
+
+    await updateAbandonedCheckoutStatus(data.visitorId, 'submitted');
+    const db = await getDb();
+    await db.collection('auditLogs').insertOne({
+      type: 'ORDER_CREATED_FROM_FOLLOW_UP',
+      orderId: result.order.orderId,
+      actor: admin.email,
+      createdAt: new Date().toISOString(),
+    });
+    await emitRealtimeEvent(
+      'order:created',
+      {
+        orderId: result.order.orderId,
+        orderStatus: result.order.orderStatus,
+        totalAmount: result.order.totalAmount,
+        district: result.order.district,
+        createdAt: result.order.createdAt,
+      },
+      'admin'
+    );
+
+    return NextResponse.json({ order: result.order }, { status: result.duplicate ? 200 : 201 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown error';
+    if (message.startsWith('VALIDATION:')) {
+      return NextResponse.json({ error: message.replace('VALIDATION:', '') }, { status: 400 });
+    }
+    console.error('POST /api/admin/orders error:', message);
+    return NextResponse.json({ error: 'Could not create confirmed order.' }, { status: 500 });
+  }
+}
 
 export async function GET(request: NextRequest) {
   try {

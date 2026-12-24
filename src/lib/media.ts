@@ -1,9 +1,9 @@
-const cloudName = (process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME ?? '').trim();
-
 /**
  * Resolves a media path or Cloudinary URL with f_auto,q_auto optimization.
  * Brand assets (/images/nutriharvest-logo.jpg, /images/nutriharvest-banner-ref.jpg)
  * are served directly from local /images/ to avoid unnecessary external 404s.
+ * Product images bundled under public/images/products are also served locally;
+ * using the source assets avoids depending on matching Cloudinary uploads.
  */
 export function getMediaUrl(pathOrUrl?: string): string {
   if (!pathOrUrl) return '/images/nutriharvest-logo.jpg';
@@ -22,7 +22,5 @@ export function getMediaUrl(pathOrUrl?: string): string {
     return pathOrUrl;
   }
 
-  if (!cloudName) return pathOrUrl;
-  const cleanNoExt = pathOrUrl.replace(/^\/+/, '').replace(/\.[^.]+$/, '');
-  return `https://res.cloudinary.com/${cloudName}/image/upload/f_auto,q_auto/nutriharvest/${cleanNoExt}`;
+  return pathOrUrl;
 }

@@ -49,6 +49,23 @@ To test WebSocket upgrades locally, use `vercel dev` and configure `REDIS_URL` a
 A Vercel preview deployment with Upstash configured is the best way to verify cross-instance
 delivery.
 
+## Anonymous storefront metrics
+
+The admin dashboard reports visitor sessions, page views, add-to-cart actions, checkout form
+starts, and checkout sessions without an order submission for the last 30 days. These metrics
+use a random, tab-scoped identifier stored in `sessionStorage`; analytics records contain only
+that identifier, an event type, timestamps, and a random event ID. The tracking endpoint does
+not accept form values, names, phone numbers, email addresses, or page URLs. Records expire
+after 30 days. “Unsubmitted” is an anonymous session count, not an identifiable abandoned-order
+list, and does not include orders placed through external channels.
+
+The checkout clearly discloses that if a customer does not submit an order, their valid name and
+Bangladesh phone number may be retained to follow up about that incomplete checkout by phone or
+WhatsApp. No separate checkbox is used. The follow-up record does not store the delivery address,
+email, or order note. The admin dashboard lists active follow-ups; submitting an order or marking
+a follow-up complete removes the name and phone from the record. Otherwise, follow-up details
+expire after 30 days. The checkout notice and footer link to the bilingual `/privacy` policy.
+
 ## Deploy on Vercel
 
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
