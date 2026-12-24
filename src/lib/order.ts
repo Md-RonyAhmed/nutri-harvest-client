@@ -8,7 +8,10 @@ export function formatBdt(amount: number | null, language: Language = 'bn'): str
 }
 
 export function normalizeBdPhone(raw: string): string {
-  const cleaned = raw.replace(/[\s\-()]/g, '');
+  const asciiDigits = raw.replace(/[০-৯]/g, (digit) =>
+    String(digit.charCodeAt(0) - '০'.charCodeAt(0))
+  );
+  const cleaned = asciiDigits.replace(/[\s\-()]/g, '');
   if (cleaned.startsWith('+88')) return cleaned.slice(3);
   if (cleaned.startsWith('880')) return cleaned.slice(2);
   return cleaned;

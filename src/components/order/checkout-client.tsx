@@ -397,45 +397,6 @@ export function CheckoutClient() {
           className="order-2 min-w-0 space-y-5 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-7 lg:order-none lg:col-span-7"
         >
           <h2 className="text-xl font-bold text-foreground">{t('ডেলিভারি ও যোগাযোগের তথ্য', 'Delivery & Contact Information')}</h2>
-          {/* <div className="rounded-xl border border-border bg-background p-4 text-sm">
-            <p className="mb-2 text-foreground">
-              {t(
-                'আপনার চেকআউটের তথ্য এই ব্রাউজারে সংরক্ষিত হয়, তাই পেজ রিলোড করলেও তথ্য ফিরে পাবেন। অর্ডার সফলভাবে জমা হলে এটি মুছে যাবে।',
-                'Your checkout details are saved in this browser and restored if you reload the page. They are cleared after your order is submitted successfully.'
-              )}
-            </p>
-            <p className="text-foreground">
-              {t(
-                'আপনি অর্ডার সম্পন্ন না করলে, অসম্পন্ন অর্ডার সম্পর্কে ফোন বা WhatsApp-এ যোগাযোগের জন্য আপনার দেওয়া নাম ও মোবাইল নম্বর আমরা সর্বোচ্চ ৩০ দিন সংরক্ষণ করতে পারি।',
-                'If you do not complete your order, we may keep the name and phone number you provide for up to 30 days to contact you by phone or WhatsApp about your incomplete checkout.'
-              )}{' '}
-              <Link
-                href="/privacy"
-                className="font-semibold text-[#14532D] underline dark:text-[#4ADE80]"
-              >
-                {t('গোপনীয়তা নীতি', 'Privacy Policy')}
-              </Link>
-            </p>
-            {followUpStatus === 'saved' && (
-              <p role="status" className="mt-2 text-xs font-medium text-[#14532D] dark:text-[#4ADE80]">
-                {t('যোগাযোগের তথ্য সংরক্ষণ করা হয়েছে।', 'Your follow-up details have been saved.')}
-              </p>
-            )}
-            {followUpStatus === 'saving' && (
-              <p role="status" className="mt-2 text-xs text-muted-foreground">
-                {t('তথ্য সংরক্ষণ হচ্ছে…', 'Saving your details…')}
-              </p>
-            )}
-            {followUpStatus === 'error' && (
-              <p role="alert" className="mt-2 text-xs text-destructive">
-                {t(
-                  'তথ্য সংরক্ষণ করা যায়নি। অর্ডার জমা দিতে সমস্যা হলে আবার চেষ্টা করুন।',
-                  'Could not save follow-up details. If you have trouble submitting your order, please try again.'
-                )}
-              </p>
-            )}
-          </div> */}
-
           {serverError && (
             <div
               role="alert"
@@ -491,6 +452,21 @@ export function CheckoutClient() {
                   {language === 'en'
                     ? 'Enter a valid 11-digit Bangladesh mobile number (e.g. 017XXXXXXXX).'
                     : errors.phone}
+                </p>
+              )}
+              {followUpStatus === 'saved' && (
+                <p role="status" className="text-xs font-medium text-[#14532D] dark:text-[#4ADE80]">
+                  {t('নাম ও নম্বর ফলো-আপের জন্য সংরক্ষিত হয়েছে।', 'Name and phone saved for follow-up.')}
+                </p>
+              )}
+              {followUpStatus === 'saving' && (
+                <p role="status" className="text-xs text-muted-foreground">
+                  {t('তথ্য সংরক্ষণ হচ্ছে…', 'Saving your details…')}
+                </p>
+              )}
+              {followUpStatus === 'error' && (
+                <p role="alert" className="text-xs text-destructive">
+                  {t('তথ্য সংরক্ষণ করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।', 'Could not save your details. Please try again.')}
                 </p>
               )}
             </div>

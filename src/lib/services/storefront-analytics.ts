@@ -171,7 +171,7 @@ export async function saveAbandonedCheckout(input: {
     },
   };
   const existing = await collection.updateOne(
-    { visitorId: input.visitorId, status: { $ne: 'submitted' } },
+    { visitorId: input.visitorId },
     update
   );
   if (existing.matchedCount > 0) return;
