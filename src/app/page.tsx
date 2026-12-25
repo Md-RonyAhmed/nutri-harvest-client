@@ -48,28 +48,30 @@ export default function HomePage() {
         <div>
           <TrustStrip />
         </div>
-        <Suspense
-          fallback={
-            <div className="mx-auto w-full max-w-[1440px] space-y-6 px-4 py-12 sm:px-6 lg:px-8">
-              <Skeleton className="h-8 w-64" />
-              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-                {[1, 2, 3, 4].map((n) => (
-                  <div key={n} className="space-y-3 rounded-2xl border border-border bg-card p-4">
-                    <Skeleton className="aspect-square w-full rounded-xl" />
-                    <Skeleton className="h-5 w-3/4" />
-                    <Skeleton className="h-5 w-1/3" />
-                    <div className="grid grid-cols-2 gap-2">
-                      <Skeleton className="h-9 w-full rounded-xl" />
-                      <Skeleton className="h-9 w-full rounded-xl" />
+        <div className="order-first md:order-none">
+          <Suspense
+            fallback={
+              <div className="mx-auto w-full max-w-[1440px] space-y-6 px-4 py-12 sm:px-6 lg:px-8">
+                <Skeleton className="h-8 w-64" />
+                <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                  {[1, 2, 3, 4].map((n) => (
+                    <div key={n} className="space-y-3 rounded-2xl border border-border bg-card p-4">
+                      <Skeleton className="aspect-square w-full rounded-xl" />
+                      <Skeleton className="h-5 w-3/4" />
+                      <Skeleton className="h-5 w-1/3" />
+                      <div className="grid grid-cols-2 gap-2">
+                        <Skeleton className="h-9 w-full rounded-xl" />
+                        <Skeleton className="h-9 w-full rounded-xl" />
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
-            </div>
-          }
-        >
-          <HomeCatalogContent />
-        </Suspense>
+            }
+          >
+            <HomeCatalogContent />
+          </Suspense>
+        </div>
         <div>
           <WhyNutriHarvestSection />
         </div>

@@ -161,10 +161,10 @@ export function OrderDrawer() {
               <Link
                 href="/checkout"
                 onClick={closeDrawer}
-                className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#14532D] px-4 text-sm font-bold text-white shadow-sm hover:bg-[#166534]"
+                className="inline-flex h-11 min-w-0 items-center justify-center gap-1 rounded-xl bg-[#14532D] px-2 text-xs font-bold text-white shadow-sm hover:bg-[#166534] sm:gap-1.5 sm:px-4 sm:text-sm"
               >
                 <span>{t('চেকআউট করুন', 'Checkout')}</span>
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-4 w-4 shrink-0" />
               </Link>
             </div>
           </div>

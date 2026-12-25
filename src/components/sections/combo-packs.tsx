@@ -86,7 +86,7 @@ export function ComboPacksSection({ combos }: { combos: Product[] }) {
                     alt={language === 'bn' ? combo.nameBn : combo.nameEn}
                     fill
                     sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 20vw"
-                    className="object-contain p-2"
+                    className="object-contain"
                   />
                   {savings && savings > 0 ? (
                     <Badge className="absolute top-2.5 left-2.5 rounded-full bg-[#14532D] px-2.5 py-0.5 text-[11px] font-bold text-white shadow-xs">

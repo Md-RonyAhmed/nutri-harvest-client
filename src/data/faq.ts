@@ -12,9 +12,9 @@ export const FAQ_ITEMS: FaqItem[] = [
     questionBn: 'ওয়েবসাইট থেকে অর্ডার করবো কীভাবে?',
     questionEn: 'How do I place an order on the website?',
     answerBn:
-      'পছন্দের কম্বো প্যাক বা পণ্য ও পরিমাণ সিলেক্ট করে "অর্ডারে যোগ করুন" বাটনে ক্লিক করুন। এরপর অর্ডার ফর্মে আপনার নাম, মোবাইল নম্বর ও জেলা দিয়ে "WhatsApp-এ অর্ডার পাঠান" চাপলে তৈরি মেসেজসহ WhatsApp ওপেন হবে—সেখানে Send বাটনে ক্লিক করলেই আপনার অর্ডার রিকোয়েস্ট আমাদের কাছে পৌঁছে যাবে।',
+      'পছন্দের কম্বো প্যাক বা পণ্য এবং পরিমাণ সিলেক্ট করে "অর্ডারে যোগ করুন" বাটনে ক্লিক করুন। এরপর চেকআউট ফর্মে আপনার নাম, মোবাইল নম্বর, জেলা ও সম্পূর্ণ ঠিকানা দিয়ে "অর্ডার কনফার্ম করুন" চাপুন—আপনার অর্ডারটি ওয়েবসাইটে জমা হবে এবং কনফার্মেশন পেজে অর্ডারের বিস্তারিত দেখতে পাবেন। চাইলে চেকআউট পেজের "WhatsApp অর্ডার" বাটনে ক্লিক করে তৈরি মেসেজ WhatsApp-এ পাঠিয়েও সরাসরি অর্ডার করতে পারেন।',
     answerEn:
-      'Choose a product or combo pack and its quantity, then click Add to Order. Enter your name, mobile number, and district in the order form, then send the prepared message to us through WhatsApp.',
+      'Choose a product or combo pack and its quantity, then click “Add to Order.” On the checkout page, enter your name, mobile number, district, and full address, then click “Confirm Order.” Your order will be submitted on the website, and you can view its details on the confirmation page. Alternatively, click “Order via WhatsApp” on checkout to send the prepared message directly through WhatsApp.',
   },
   {
     id: 'free-delivery',

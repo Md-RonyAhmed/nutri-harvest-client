@@ -49,7 +49,7 @@ function ProductCard({ product }: { product: Product }) {
           alt={language === 'bn' ? product.nameBn : product.nameEn}
           fill
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-          className="object-contain p-2"
+          className="object-contain"
         />
       </Link>
 
