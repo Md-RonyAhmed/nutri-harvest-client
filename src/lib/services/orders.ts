@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import type { Collection } from 'mongodb';
 import { BD_DISTRICTS } from '@/data/districts';
 import { getDb, getMongoClient, isDatabaseConfigured } from '@/lib/db';
 import { sendMetaCapiEvent } from '@/lib/meta-capi';
@@ -35,6 +36,39 @@ function generateOrderId(): string {
   ).padStart(2, '0')}`;
   const randomPart = crypto.randomBytes(2).toString('hex').toUpperCase();
   return `NH-${datePart}-${randomPart}`;
+}
+
+async function sendConfirmedOrderPurchase(
+  ordersCol: Collection<OrderDoc>,
+  order: OrderDoc
+): Promise<void> {
+  if (order.capiPurchaseSent) return;
+
+  const capiResult = await sendMetaCapiEvent({
+    eventName: 'Purchase',
+    eventId: `purchase_${order.orderId}`,
+    userData: {
+      phone: order.phone,
+      email: order.email,
+    },
+    customData: {
+      currency: 'BDT',
+      value: order.totalAmount,
+      order_id: order.orderId,
+      num_items: order.items.reduce((acc, i) => acc + i.quantity, 0),
+      content_ids: order.items.map((i) => i.productId),
+    },
+  });
+
+  if (capiResult.ok) {
+    const sentAt = new Date().toISOString();
+    await ordersCol.updateOne(
+      { orderId: order.orderId },
+      { $set: { capiPurchaseSent: true, capiPurchaseSentAt: sentAt } }
+    );
+    order.capiPurchaseSent = true;
+    order.capiPurchaseSentAt = sentAt;
+  }
 }
 
 export async function createOrderInDb(
@@ -266,6 +300,10 @@ export async function createOrderInDb(
     },
   });
 
+  if (orderStatus === 'CONFIRMED') {
+    await sendConfirmedOrderPurchase(ordersCol, orderDoc);
+  }
+
   return { order: orderDoc };
 }
 
@@ -364,30 +402,9 @@ export async function updateOrderAdmin(params: {
     createdAt: now,
   });
 
-  // Trigger Meta CAPI Purchase ONLY when transitioning to DELIVERED and never sent before
-  if (params.orderStatus === 'DELIVERED' && !existing.capiPurchaseSent) {
-    const capiResult = await sendMetaCapiEvent({
-      eventName: 'Purchase',
-      eventId: `purchase_${existing.orderId}`,
-      userData: {
-        phone: existing.phone,
-        email: existing.email,
-      },
-      customData: {
-        currency: 'BDT',
-        value: existing.totalAmount,
-        order_id: existing.orderId,
-        num_items: existing.items.reduce((acc, i) => acc + i.quantity, 0),
-        content_ids: existing.items.map((i) => i.productId),
-      },
-    });
-
-    if (capiResult.ok) {
-      await ordersCol.updateOne(
-        { orderId: params.orderId },
-        { $set: { capiPurchaseSent: true, capiPurchaseSentAt: new Date().toISOString() } }
-      );
-    }
+  // Trigger Meta CAPI Purchase when confirmed, and only once per order.
+  if (params.orderStatus === 'CONFIRMED') {
+    await sendConfirmedOrderPurchase(ordersCol, existing);
   }
 
   const updated = await ordersCol.findOne({ orderId: params.orderId });
