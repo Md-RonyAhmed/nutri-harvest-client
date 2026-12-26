@@ -275,6 +275,59 @@ export function ProductDetailClient({
                 {language === 'bn' ? product.longDescBn : englishCopy.longDesc}
               </p>
 
+              {/* Temporarily hidden: product nutrition, benefits and serving guidance.
+              <section
+                aria-labelledby="product-benefits-heading"
+                className="rounded-xl border border-[#65A30D]/25 bg-[#F4F8EF] p-4 dark:bg-[#17231A]"
+              >
+                <h2
+                  id="product-benefits-heading"
+                  className="mb-2 text-base font-bold text-[#14532D] dark:text-[#4ADE80]"
+                >
+                  {t('পুষ্টিগত দিক ও উপকারিতা', 'Nutrition & Benefits')}
+                </h2>
+                <div className="space-y-3">
+                  <div>
+                    <p className="mb-1.5 text-sm font-semibold text-foreground">
+                      {t('পুষ্টিগত দিক', 'Nutrition facts')}
+                    </p>
+                    <ul className="space-y-1.5">
+                      {(language === 'bn' ? productGuidance.nutritionBn : productGuidance.nutritionEn).map((item) => (
+                        <li key={item} className="flex items-start gap-2 text-sm leading-relaxed text-foreground">
+                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#65A30D]" />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <p className="mb-1.5 text-sm font-semibold text-foreground">
+                      {t('কীভাবে খাবেন', 'How to enjoy')}
+                    </p>
+                    <ul className="space-y-1.5">
+                      {(language === 'bn' ? productGuidance.howToBn : productGuidance.howToEn).map((item) => (
+                        <li key={item} className="flex items-start gap-2 text-sm leading-relaxed text-foreground">
+                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#65A30D]" />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  {(language === 'bn' ? productGuidance.noteBn : productGuidance.noteEn) && (
+                    <p className="border-t border-[#65A30D]/20 pt-2 text-xs leading-relaxed text-muted-foreground">
+                      {language === 'bn' ? productGuidance.noteBn : productGuidance.noteEn}
+                    </p>
+                  )}
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    {t(
+                      'এগুলো সাধারণ খাদ্যতথ্য, চিকিৎসা-পরামর্শ নয়। পুষ্টিমান ও উপযুক্ত পরিমাণ পণ্য, serving এবং ব্যক্তিভেদে বদলায়; প্যাকেটের label অনুসরণ করুন।',
+                      'This is general food information, not medical advice. Nutrient values and suitable portions vary by product, serving and person; follow the product label.'
+                    )}
+                  </p>
+                </div>
+              </section>
+              */}
+
               {(language === 'bn' ? product.comboItemsBn : englishCopy.comboItems)?.length ? (
                 <div className="rounded-xl border border-[#D99A00]/35 bg-[#FBF8EE] p-4 dark:bg-[#1E2418]">
                   <p className="mb-2 flex items-center gap-2 text-sm font-bold text-[#14532D] dark:text-foreground">
