@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { after } from 'next/server';
 import { requireAdmin } from '@/lib/auth';
 import { isDatabaseConfigured, getDb } from '@/lib/db';
 import { emitRealtimeEvent } from '@/lib/realtime';
@@ -8,6 +9,7 @@ import {
   updateAbandonedCheckoutStatus,
 } from '@/lib/services/storefront-analytics';
 import { OrderDoc } from '@/types/order';
+import { sendConfirmedOrderGa4Purchase } from '@/lib/ga4-purchase';
 
 const UUID_PATTERN = /^[\da-f]{8}-([\da-f]{4}-){3}[\da-f]{12}$/i;
 
@@ -107,6 +109,7 @@ export async function POST(request: NextRequest) {
         },
         'admin'
       );
+      after(() => sendConfirmedOrderGa4Purchase(result.order.orderId));
     }
 
     return NextResponse.json({ order: result.order }, { status: result.duplicate ? 200 : 201 });

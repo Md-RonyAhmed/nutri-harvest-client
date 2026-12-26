@@ -40,6 +40,18 @@ export async function POST(request: NextRequest) {
       userAgent,
       eventSourceUrl,
       visitorId,
+      gaClientId:
+        typeof body.gaClientId === 'string' &&
+        body.gaClientId.length <= 128 &&
+        /^\d+\.\d+$/.test(body.gaClientId)
+          ? body.gaClientId
+          : undefined,
+      gaSessionId:
+        typeof body.gaSessionId === 'number' &&
+        Number.isSafeInteger(body.gaSessionId) &&
+        body.gaSessionId > 0
+          ? body.gaSessionId
+          : undefined,
     });
 
     if (visitorId) {

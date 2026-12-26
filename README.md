@@ -59,6 +59,15 @@ not accept form values, names, phone numbers, email addresses, or page URLs. Rec
 after 30 days. “Unsubmitted” is an anonymous session count, not an identifiable abandoned-order
 list, and does not include orders placed through external channels.
 
+Google Analytics 4 is optional and is enabled with `NEXT_PUBLIC_GA_MEASUREMENT_ID`. When enabled,
+the storefront sends GA4 usage events and saves the pseudonymous GA client/session IDs with a
+submitted order (or its matching incomplete-checkout follow-up) so an admin-confirmed order can
+send a GA4 `purchase` event. Configure the server-only `GA4_API_SECRET` as well to send that
+purchase through the Measurement Protocol. The GA4 purchase payload contains order items and
+value, not customer name, phone, address, or email. The GA identifiers are removed from the order
+after a successful purchase send. These GA4 records are separate from the 30-day anonymous
+dashboard metric records.
+
 The checkout clearly discloses that if a customer does not submit an order, their valid name and
 Bangladesh phone number may be retained to follow up about that incomplete checkout by phone or
 WhatsApp. No separate checkbox is used. The follow-up record does not store the delivery address,

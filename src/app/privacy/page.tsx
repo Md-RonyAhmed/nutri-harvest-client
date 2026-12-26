@@ -78,8 +78,8 @@ export default function PrivacyPage() {
               </h2>
               <p className="mt-2 text-muted-foreground">
                 {t(
-                  'ওয়েবসাইটের ব্যবহার বোঝার জন্য আমরা পেজ দেখা, কার্টে যোগ করা এবং চেকআউট শুরু হওয়ার মতো ইভেন্ট একটি র‍্যান্ডম, ট্যাব-ভিত্তিক আইডির সঙ্গে গণনা করি। এই পরিসংখ্যানের ইভেন্টে নাম, ফোন, ইমেইল বা পেজের URL রাখা হয় না। পরিসংখ্যানের রেকর্ড ৩০ দিন পর মুছে যায়।',
-                  'We count events such as page views, add-to-cart actions, and checkout starts using a random, tab-scoped identifier to understand site usage. These metric events do not contain names, phone numbers, email addresses, or page URLs. Metric records are deleted after 30 days.'
+                  'আমাদের নিজস্ব ড্যাশবোর্ডের পরিসংখ্যানের জন্য পেজ দেখা, কার্টে যোগ করা এবং চেকআউট শুরু হওয়ার মতো ইভেন্ট একটি র‍্যান্ডম, ট্যাব-ভিত্তিক আইডির সঙ্গে গণনা করি। এই ইভেন্টে নাম, ফোন, ইমেইল বা পেজের URL রাখা হয় না এবং রেকর্ড ৩০ দিন পর মুছে যায়। Google Analytics 4 চালু থাকলে Google পেজ দেখা ও সাইটের ব্যবহারসংক্রান্ত ইভেন্ট এবং একটি ছদ্মনামি client/session ID পেতে পারে। অর্ডার জমা দেওয়ার পর অ্যাডমিন নিশ্চিত করলে purchase ইভেন্টে অর্ডারের পণ্য, মূল্য ও ওই ID পাঠানো হয়; নাম, ফোন, ঠিকানা বা ইমেইল পাঠানো হয় না।',
+                  'For our own dashboard metrics, we count page views, add-to-cart actions, and checkout starts using a random, tab-scoped identifier. These events do not contain names, phone numbers, email addresses, or page URLs, and our metric records are deleted after 30 days. If Google Analytics 4 is enabled, Google may receive page-view and site-usage events along with a pseudonymous client/session ID. After an order is submitted and an admin confirms it, a purchase event with the order items and value may be sent with that ID. The purchase event does not include a name, phone number, address, or email address.'
                 )}
               </p>
             </section>

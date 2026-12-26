@@ -4,6 +4,6 @@ const metaPixelId = (process.env.NEXT_PUBLIC_META_PIXEL_ID ?? '').trim();
 export const analyticsConfig = {
   gaMeasurementId: gaId,
   metaPixelId,
-  isGaEnabled: gaId.startsWith('G-') && gaId.length > 4,
+  isGaEnabled: /^G-[A-Z0-9]{8,}$/i.test(gaId),
   isMetaPixelEnabled: /^\d{8,20}$/.test(metaPixelId),
 } as const;

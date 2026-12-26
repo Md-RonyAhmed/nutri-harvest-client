@@ -75,7 +75,7 @@ export function ComboPacksSection({ combos }: { combos: Product[] }) {
             return (
               <Card
                 key={combo.id}
-                className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-border bg-background shadow-xs transition-all hover:border-[#65A30D]/50 hover:shadow-md"
+                className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-border bg-background pt-0 shadow-xs transition-all hover:border-[#65A30D]/50 hover:shadow-md"
               >
                 <Link
                   href={`/products/${combo.slug}`}

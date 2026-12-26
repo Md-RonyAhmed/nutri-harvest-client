@@ -96,6 +96,12 @@ export interface OrderDoc {
   verificationStatus: VerificationStatus;
   internalNotes?: string;
   failureReason?: OrderFailureReason;
+  gaClientId?: string;
+  gaSessionId?: number;
+  ga4PurchaseSent?: boolean;
+  ga4PurchaseSentAt?: string;
+  ga4PurchaseSending?: boolean;
+  ga4PurchaseSendingAt?: string;
   riskScore: number;
   riskReasons: string[];
   capiPurchaseSent?: boolean;

@@ -169,7 +169,7 @@ export function ProductDetailClient({
                   alt={activeImage.label}
                   fill
                   sizes="(max-width: 768px) 100vw, 50vw"
-                  className="object-contain p-2"
+                  className="object-contain"
                   priority
                 />
               </button>

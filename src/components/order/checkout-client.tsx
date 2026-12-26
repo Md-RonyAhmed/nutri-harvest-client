@@ -38,7 +38,7 @@ import { formatBdt, normalizeBdPhone, validateOrderForm } from '@/lib/order';
 import { getStoredUtmParams } from '@/lib/utm';
 import { OrderFormInput, OrderValidationErrors } from '@/types/order';
 import { useLanguage } from '@/context/language-context';
-import { getAnalyticsVisitorId } from '@/lib/analytics';
+import { getAnalyticsVisitorId, getGaClientContext } from '@/lib/analytics';
 import { CheckoutSkeleton } from '@/components/order/checkout-skeleton';
 
 const CHECKOUT_DRAFT_STORAGE_KEY = 'nutriharvest_checkout_draft_v1';
@@ -232,6 +232,7 @@ export function CheckoutClient() {
       return;
     }
     followUpSavedRef.current = true;
+    const gaContext = await getGaClientContext();
 
     const request = followUpRequestRef.current.then(async () => {
       for (let attempt = 1; attempt <= 2; attempt += 1) {
@@ -246,6 +247,8 @@ export function CheckoutClient() {
               visitorId,
               customerName: name,
               phone,
+              gaClientId: gaContext?.clientId,
+              gaSessionId: gaContext?.sessionId,
             }),
           });
         } catch (error) {
@@ -341,6 +344,7 @@ export function CheckoutClient() {
 
     try {
       const utm = getStoredUtmParams();
+      const gaContext = await getGaClientContext();
       const orderPayload = {
         customerName: form.customerName.trim(),
         phone: form.phone.trim(),
@@ -354,6 +358,8 @@ export function CheckoutClient() {
           quantity: it.quantity,
         })),
         visitorId: getAnalyticsVisitorId() ?? undefined,
+        gaClientId: gaContext?.clientId,
+        gaSessionId: gaContext?.sessionId,
         utm,
       };
       const fingerprint = JSON.stringify(orderPayload);

@@ -45,7 +45,7 @@ function CatalogProductCard({ product }: { product: Product }) {
   };
 
   return (
-    <Card className="group flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-border bg-card shadow-xs transition-all hover:border-[#65A30D]/50 hover:shadow-md">
+    <Card className="group flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-border bg-card pt-0 shadow-xs transition-all hover:border-[#65A30D]/50 hover:shadow-md">
       <Link
         href={`/products/${product.slug}`}
         className="relative block aspect-square w-full overflow-hidden border-b border-border bg-muted/20"

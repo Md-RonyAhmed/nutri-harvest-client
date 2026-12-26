@@ -46,6 +46,8 @@ interface AbandonedCheckoutRecord {
   visitorId: string;
   customerName?: string;
   phone?: string;
+  gaClientId?: string;
+  gaSessionId?: number;
   status: 'active' | 'submitted' | 'contacted' | 'declined';
   lastOutcome?: 'no_answer' | 'call_later';
   lastContactAt?: Date;
@@ -163,6 +165,8 @@ export async function saveAbandonedCheckout(input: {
   visitorId: string;
   customerName: string;
   phone: string;
+  gaClientId?: string;
+  gaSessionId?: number;
 }): Promise<void> {
   const db = await getDb();
   const now = new Date();
@@ -179,6 +183,8 @@ export async function saveAbandonedCheckout(input: {
     $set: {
       customerName: input.customerName.trim(),
       phone: normalizeBdPhone(input.phone),
+      ...(input.gaClientId ? { gaClientId: input.gaClientId } : {}),
+      ...(input.gaSessionId ? { gaSessionId: input.gaSessionId } : {}),
       collectedAt: now,
       updatedAt: now,
       expiresAt,
@@ -200,6 +206,8 @@ export async function saveAbandonedCheckout(input: {
       visitorId: input.visitorId,
       customerName: input.customerName.trim(),
       phone: normalizeBdPhone(input.phone),
+      ...(input.gaClientId ? { gaClientId: input.gaClientId } : {}),
+      ...(input.gaSessionId ? { gaSessionId: input.gaSessionId } : {}),
       status: 'active',
       collectedAt: now,
       createdAt: now,
@@ -238,6 +246,8 @@ export async function clearAbandonedCheckoutContact(visitorId: string): Promise<
         customerName: '',
         phone: '',
         collectedAt: '',
+        gaClientId: '',
+        gaSessionId: '',
         lastOutcome: '',
         lastContactAt: '',
       },
@@ -264,6 +274,8 @@ export async function updateAbandonedCheckoutStatus(
       phone: '',
       collectedAt: '',
       consentedAt: '',
+      gaClientId: '',
+      gaSessionId: '',
       lastOutcome: '',
       lastContactAt: '',
     } as const,

@@ -1,8 +1,9 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/auth';
 import { emitRealtimeEvent } from '@/lib/realtime';
 import { updateOrderAdmin } from '@/lib/services/orders';
 import { OrderFailureReason, OrderStatus, VerificationStatus } from '@/types/order';
+import { sendConfirmedOrderGa4Purchase } from '@/lib/ga4-purchase';
 
 const VALID_ORDER_STATUSES: OrderStatus[] = [
   'PENDING',
@@ -75,6 +76,9 @@ export async function PATCH(
 
     if (!updated) {
       return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+    }
+    if (orderStatus === 'CONFIRMED') {
+      after(() => sendConfirmedOrderGa4Purchase(updated.orderId));
     }
 
     await emitRealtimeEvent(

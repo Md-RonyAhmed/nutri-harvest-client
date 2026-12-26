@@ -6,6 +6,7 @@ import { analyticsConfig } from '@/config/analytics';
 declare global {
   interface Window {
     fbq?: (...args: unknown[]) => void;
+    gtag?: (...args: unknown[]) => void;
   }
 }
 
@@ -15,6 +16,60 @@ function makeEventId(prefix: string): string {
 
 const ANALYTICS_VISITOR_KEY = 'nutriharvest_analytics_visitor';
 const pendingOncePerSessionEvents = new Set<string>();
+
+export interface GaClientContext {
+  clientId: string;
+  sessionId?: number;
+}
+
+let cachedGaClientContext: GaClientContext | undefined;
+let pendingGaClientContext: Promise<GaClientContext | undefined> | null = null;
+
+export function getGaClientContext(): Promise<GaClientContext | undefined> {
+  if (cachedGaClientContext) return Promise.resolve(cachedGaClientContext);
+  if (pendingGaClientContext) return pendingGaClientContext;
+  if (!analyticsConfig.isGaEnabled || typeof window === 'undefined' || !window.gtag) {
+    return Promise.resolve(undefined);
+  }
+
+  pendingGaClientContext = new Promise<GaClientContext | undefined>((resolve) => {
+    let clientId: string | undefined;
+    let sessionId: number | undefined;
+    let clientResolved = false;
+    let sessionResolved = false;
+    let settled = false;
+
+    const finish = () => {
+      if (settled || !clientResolved || !sessionResolved) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      resolve(clientId ? { clientId, ...(sessionId ? { sessionId } : {}) } : undefined);
+    };
+    const timeout = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      resolve(clientId ? { clientId, ...(sessionId ? { sessionId } : {}) } : undefined);
+    }, 400);
+
+    window.gtag?.('get', analyticsConfig.gaMeasurementId, 'client_id', (value: unknown) => {
+      if (typeof value === 'string' && /^\d+\.\d+$/.test(value)) clientId = value;
+      clientResolved = true;
+      finish();
+    });
+    window.gtag?.('get', analyticsConfig.gaMeasurementId, 'session_id', (value: unknown) => {
+      const parsed = typeof value === 'number' ? value : Number(value);
+      if (Number.isSafeInteger(parsed) && parsed > 0) sessionId = parsed;
+      sessionResolved = true;
+      finish();
+    });
+  }).then((context) => {
+    if (context) cachedGaClientContext = context;
+    pendingGaClientContext = null;
+    return context;
+  });
+
+  return pendingGaClientContext!;
+}
 
 export function getAnalyticsVisitorId(): string | null {
   if (typeof window === 'undefined') return null;
@@ -149,6 +204,7 @@ export const trackEvent = {
 
   checkoutFormStarted() {
     sendAnonymousStorefrontEvent('checkout_form_started', true);
+    void getGaClientContext();
   },
 
   viewProduct(productId: string, nameEn: string, category: string, price: number | null) {

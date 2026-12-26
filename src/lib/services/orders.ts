@@ -82,6 +82,8 @@ export interface CreateOrderRequestInput {
   userAgent?: string;
   eventSourceUrl?: string;
   visitorId?: string;
+  gaClientId?: string;
+  gaSessionId?: number;
 }
 
 function generateOrderId(): string {
@@ -241,6 +243,21 @@ export async function createOrderInDb(
   const orderStatus = options.initialOrderStatus ?? 'PENDING';
   const verificationStatus = options.initialVerificationStatus ?? 'NOT_CONTACTED';
 
+  let gaClientId = input.gaClientId;
+  let gaSessionId = input.gaSessionId;
+  if (input.visitorId && (!gaClientId || !gaSessionId)) {
+    const abandonedCheckout = await db.collection('abandonedCheckouts').findOne(
+      { visitorId: input.visitorId },
+      { projection: { _id: 0, gaClientId: 1, gaSessionId: 1 } }
+    );
+    if (!gaClientId && typeof abandonedCheckout?.gaClientId === 'string') {
+      gaClientId = abandonedCheckout.gaClientId;
+    }
+    if (!gaSessionId && typeof abandonedCheckout?.gaSessionId === 'number') {
+      gaSessionId = abandonedCheckout.gaSessionId;
+    }
+  }
+
   const orderDoc: OrderDoc = {
     orderId,
     idempotencyKey: input.idempotencyKey,
@@ -257,6 +274,8 @@ export async function createOrderInDb(
     paymentMethod: 'COD',
     orderStatus,
     verificationStatus,
+    ...(gaClientId ? { gaClientId } : {}),
+    ...(gaSessionId ? { gaSessionId } : {}),
     riskScore,
     riskReasons,
     capiPurchaseSent: false,
@@ -350,6 +369,12 @@ export async function getOrderForSuccessPage(orderId: string): Promise<OrderDoc 
   if (!doc) return null;
   const copy = { ...doc } as unknown as Record<string, unknown>;
   delete copy._id;
+  delete copy.gaClientId;
+  delete copy.gaSessionId;
+  delete copy.ga4PurchaseSent;
+  delete copy.ga4PurchaseSentAt;
+  delete copy.ga4PurchaseSending;
+  delete copy.ga4PurchaseSendingAt;
   return copy as unknown as OrderDoc;
 }
 

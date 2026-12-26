@@ -57,7 +57,7 @@ export async function POST(request: NextRequest) {
     if (
       action !== 'capture' ||
       Object.keys(data).some(
-        (key) => !['action', 'visitorId', 'customerName', 'phone'].includes(key)
+        (key) => !['action', 'visitorId', 'customerName', 'phone', 'gaClientId', 'gaSessionId'].includes(key)
       ) ||
       typeof data.customerName !== 'string' ||
       data.customerName.trim().length < 2 ||
@@ -72,6 +72,18 @@ export async function POST(request: NextRequest) {
       visitorId,
       customerName: data.customerName,
       phone: data.phone,
+      gaClientId:
+        typeof data.gaClientId === 'string' &&
+        data.gaClientId.length <= 128 &&
+        /^\d+\.\d+$/.test(data.gaClientId)
+          ? data.gaClientId
+          : undefined,
+      gaSessionId:
+        typeof data.gaSessionId === 'number' &&
+        Number.isSafeInteger(data.gaSessionId) &&
+        data.gaSessionId > 0
+          ? data.gaSessionId
+          : undefined,
     });
     return NextResponse.json({ ok: true });
   } catch (error) {
