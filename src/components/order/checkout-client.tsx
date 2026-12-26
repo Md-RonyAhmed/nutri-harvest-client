@@ -181,6 +181,7 @@ export function CheckoutClient() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const trackedCheckoutRef = useRef(false);
+  const followUpSavedRef = useRef(false);
   const idempotencyRef = useRef<{ fingerprint: string; key: string } | null>(null);
   const [followUpStatus, setFollowUpStatus] = useState<
     'idle' | 'saving' | 'saved' | 'error'
@@ -190,9 +191,18 @@ export function CheckoutClient() {
   useEffect(() => {
     if (totalCount > 0 && !trackedCheckoutRef.current) {
       trackedCheckoutRef.current = true;
-      trackEvent.beginCheckout(totalCount, subtotal);
+      trackEvent.beginCheckout(
+        items.map((item) => ({
+          productId: item.productId,
+          name: item.nameEn,
+          variant: item.variantLabel,
+          quantity: item.quantity,
+          price: item.unitPrice,
+        })),
+        subtotal
+      );
     }
-  }, [totalCount, subtotal]);
+  }, [items, totalCount, subtotal]);
 
   useEffect(() => {
     const onClickOutside = (e: MouseEvent) => {
@@ -221,21 +231,33 @@ export function CheckoutClient() {
       setFollowUpStatus('error');
       return;
     }
+    followUpSavedRef.current = true;
 
     const request = followUpRequestRef.current.then(async () => {
-      const response = await fetch('/api/analytics/abandoned-checkout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        keepalive: true,
-        body: JSON.stringify({
-          action: 'capture',
-          visitorId,
-          customerName: name,
-          phone,
-        }),
-      });
-      if (!response.ok) {
-        throw new Error(`Follow-up details update failed (${response.status}).`);
+      for (let attempt = 1; attempt <= 2; attempt += 1) {
+        let response: Response;
+        try {
+          response = await fetch('/api/analytics/abandoned-checkout', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            keepalive: true,
+            body: JSON.stringify({
+              action: 'capture',
+              visitorId,
+              customerName: name,
+              phone,
+            }),
+          });
+        } catch (error) {
+          if (attempt === 2) throw error;
+          await new Promise((resolve) => window.setTimeout(resolve, 300));
+          continue;
+        }
+        if (response.ok) return;
+        if (response.status < 500 || attempt === 2) {
+          throw new Error(`Follow-up details update failed (${response.status}).`);
+        }
+        await new Promise((resolve) => window.setTimeout(resolve, 300));
       }
     });
     followUpRequestRef.current = request.catch(() => undefined);
@@ -244,6 +266,7 @@ export function CheckoutClient() {
       await request;
       setFollowUpStatus('saved');
     } catch (error) {
+      followUpSavedRef.current = false;
       console.error(
         'Could not update incomplete checkout details:',
         error instanceof Error ? error.message : 'Unknown error'
@@ -252,10 +275,39 @@ export function CheckoutClient() {
     }
   }, [form.customerName, form.phone]);
 
+  const clearSavedFollowUpContact = useCallback(async () => {
+    const visitorId = getAnalyticsVisitorId();
+    if (!visitorId) return;
+    const request = followUpRequestRef.current.then(async () => {
+      const response = await fetch('/api/analytics/abandoned-checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        keepalive: true,
+        body: JSON.stringify({ action: 'clear', visitorId }),
+      });
+      if (!response.ok) {
+        throw new Error(`Follow-up details clear failed (${response.status}).`);
+      }
+    });
+    followUpRequestRef.current = request.catch(() => undefined);
+    try {
+      await request;
+    } catch (error) {
+      console.error(
+        'Could not clear incomplete checkout details:',
+        error instanceof Error ? error.message : 'Unknown error'
+      );
+    }
+  }, []);
+
   useEffect(() => {
     const name = form.customerName.trim();
     const phone = normalizeBdPhone(form.phone);
     if (name.length < 2 || name.length > 120 || !/^01[3-9]\d{8}$/.test(phone)) {
+      if (followUpSavedRef.current) {
+        followUpSavedRef.current = false;
+        void clearSavedFollowUpContact();
+      }
       return;
     }
 
@@ -263,7 +315,7 @@ export function CheckoutClient() {
       void updateFollowUpContact();
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [form.customerName, form.phone, updateFollowUpContact]);
+  }, [clearSavedFollowUpContact, form.customerName, form.phone, updateFollowUpContact]);
 
   useEffect(() => {
     const saveFollowUpOnPageExit = () => {
@@ -301,6 +353,7 @@ export function CheckoutClient() {
           variantId: it.variantId,
           quantity: it.quantity,
         })),
+        visitorId: getAnalyticsVisitorId() ?? undefined,
         utm,
       };
       const fingerprint = JSON.stringify(orderPayload);
@@ -328,7 +381,17 @@ export function CheckoutClient() {
         return;
       }
 
-      trackEvent.orderSubmittedLead(data.orderId, totalCount, subtotal);
+      trackEvent.orderSubmittedLead(
+        data.orderId,
+        items.map((item) => ({
+          productId: item.productId,
+          name: item.nameEn,
+          variant: item.variantLabel,
+          quantity: item.quantity,
+          price: item.unitPrice,
+        })),
+        subtotal
+      );
       idempotencyRef.current = null;
       clearCart();
       try {

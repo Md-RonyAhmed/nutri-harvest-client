@@ -16,7 +16,9 @@ export interface StorefrontAnalyticsStats {
   visitorSessions: number;
   pageViews: number;
   addToCartActions: number;
+  cartSessions: number;
   checkoutFormStarts: number;
+  submittedCheckouts: number;
   unsubmittedCheckouts: number;
 }
 
@@ -26,7 +28,11 @@ export interface AbandonedCheckoutContact {
   phone: string;
   collectedAt: string;
   lastUpdatedAt: string;
+  lastOutcome?: 'no_answer' | 'call_later';
+  lastContactAt?: string;
 }
+
+export type AbandonedCheckoutOutcome = 'no_answer' | 'call_later' | 'declined';
 
 interface StorefrontAnalyticsRecord {
   eventId: string;
@@ -40,7 +46,9 @@ interface AbandonedCheckoutRecord {
   visitorId: string;
   customerName?: string;
   phone?: string;
-  status: 'active' | 'submitted' | 'contacted';
+  status: 'active' | 'submitted' | 'contacted' | 'declined';
+  lastOutcome?: 'no_answer' | 'call_later';
+  lastContactAt?: Date;
   collectedAt?: Date;
   consentedAt?: Date;
   createdAt: Date;
@@ -52,7 +60,9 @@ const EMPTY_STATS: StorefrontAnalyticsStats = {
   visitorSessions: 0,
   pageViews: 0,
   addToCartActions: 0,
+  cartSessions: 0,
   checkoutFormStarts: 0,
+  submittedCheckouts: 0,
   unsubmittedCheckouts: 0,
 };
 
@@ -104,6 +114,9 @@ export async function getStorefrontAnalyticsStats(): Promise<StorefrontAnalytics
           addToCartActions: {
             $sum: { $cond: [{ $eq: ['$eventType', 'add_to_cart'] }, 1, 0] },
           },
+          cartStarted: {
+            $max: { $cond: [{ $eq: ['$eventType', 'add_to_cart'] }, 1, 0] },
+          },
           checkoutFormStarted: {
             $max: { $cond: [{ $eq: ['$eventType', 'checkout_form_started'] }, 1, 0] },
           },
@@ -120,7 +133,9 @@ export async function getStorefrontAnalyticsStats(): Promise<StorefrontAnalytics
           },
           pageViews: { $sum: '$pageViews' },
           addToCartActions: { $sum: '$addToCartActions' },
+          cartSessions: { $sum: '$cartStarted' },
           checkoutFormStarts: { $sum: '$checkoutFormStarted' },
+          submittedCheckouts: { $sum: '$orderSubmitted' },
           unsubmittedCheckouts: {
             $sum: {
               $cond: [
@@ -164,17 +179,21 @@ export async function saveAbandonedCheckout(input: {
     $set: {
       customerName: input.customerName.trim(),
       phone: normalizeBdPhone(input.phone),
-      status: 'active' as const,
       collectedAt: now,
       updatedAt: now,
       expiresAt,
     },
+    $unset: { lastOutcome: '', lastContactAt: '' } as const,
   };
   const existing = await collection.updateOne(
-    { visitorId: input.visitorId },
+    { visitorId: input.visitorId, status: 'active' },
     update
   );
   if (existing.matchedCount > 0) return;
+
+  // A terminal lead must never be reopened by a delayed autosave request.
+  const terminal = await collection.findOne({ visitorId: input.visitorId }, { projection: { _id: 1 } });
+  if (terminal) return;
 
   try {
     await collection.insertOne({
@@ -194,32 +213,108 @@ export async function saveAbandonedCheckout(input: {
       'code' in error &&
       error.code === 11000
     ) {
+      await collection.updateOne(
+        { visitorId: input.visitorId, status: 'active' },
+        update
+      );
       return;
     }
     throw error;
   }
 }
 
+export async function clearAbandonedCheckoutContact(visitorId: string): Promise<void> {
+  const db = await getDb();
+  await db.collection<AbandonedCheckoutRecord>('abandonedCheckouts').updateOne(
+    { visitorId, status: 'active' },
+    {
+      $set: {
+        updatedAt: new Date(),
+        expiresAt: new Date(
+          Date.now() + STOREFRONT_ANALYTICS_RETENTION_DAYS * 24 * 60 * 60 * 1000
+        ),
+      },
+      $unset: {
+        customerName: '',
+        phone: '',
+        collectedAt: '',
+        lastOutcome: '',
+        lastContactAt: '',
+      },
+    }
+  );
+}
+
 export async function updateAbandonedCheckoutStatus(
   visitorId: string,
-  status: 'submitted' | 'contacted'
-): Promise<void> {
+  status: 'submitted' | 'contacted' | 'declined'
+): Promise<boolean> {
   const db = await getDb();
-  await db
-    .collection<AbandonedCheckoutRecord>('abandonedCheckouts')
-    .updateOne(
-      { visitorId },
-      {
-        $set: {
-          status,
-          updatedAt: new Date(),
-          expiresAt: new Date(
-            Date.now() + STOREFRONT_ANALYTICS_RETENTION_DAYS * 24 * 60 * 60 * 1000
-          ),
-        },
-        $unset: { customerName: '', phone: '', collectedAt: '', consentedAt: '' },
-      }
+  const collection = db.collection<AbandonedCheckoutRecord>('abandonedCheckouts');
+  const update = {
+    $set: {
+      status,
+      updatedAt: new Date(),
+      expiresAt: new Date(
+        Date.now() + STOREFRONT_ANALYTICS_RETENTION_DAYS * 24 * 60 * 60 * 1000
+      ),
+    },
+    $unset: {
+      customerName: '',
+      phone: '',
+      collectedAt: '',
+      consentedAt: '',
+      lastOutcome: '',
+      lastContactAt: '',
+    } as const,
+  };
+
+  try {
+    const result = await collection.updateOne(
+      status === 'submitted' ? { visitorId } : { visitorId, status: 'active' },
+      update,
+      status === 'submitted' ? { upsert: true } : undefined
     );
+    return status === 'submitted' || result.matchedCount > 0;
+  } catch (error) {
+    if (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === 11000 &&
+      status === 'submitted'
+    ) {
+      await collection.updateOne({ visitorId }, update);
+      return true;
+    }
+    throw error;
+  }
+}
+
+export async function recordAbandonedCheckoutOutcome(
+  visitorId: string,
+  outcome: AbandonedCheckoutOutcome
+): Promise<boolean> {
+  if (outcome === 'declined') {
+    return updateAbandonedCheckoutStatus(visitorId, 'declined');
+  }
+
+  const db = await getDb();
+  const now = new Date();
+  const result = await db.collection<AbandonedCheckoutRecord>('abandonedCheckouts').updateOne(
+    { visitorId, status: 'active' },
+    {
+      $set: {
+        lastOutcome: outcome,
+        lastContactAt: now,
+        updatedAt: now,
+        expiresAt: new Date(
+          now.getTime() + STOREFRONT_ANALYTICS_RETENTION_DAYS * 24 * 60 * 60 * 1000
+        ),
+      },
+    }
+  );
+  return result.matchedCount > 0;
 }
 
 export async function getUncontactedAbandonedCheckouts(): Promise<AbandonedCheckoutContact[]> {
@@ -237,6 +332,8 @@ export async function getUncontactedAbandonedCheckouts(): Promise<AbandonedCheck
       collectedAt: 1,
       consentedAt: 1,
       updatedAt: 1,
+      lastOutcome: 1,
+      lastContactAt: 1,
     })
     .toArray();
 
@@ -256,6 +353,8 @@ export async function getUncontactedAbandonedCheckouts(): Promise<AbandonedCheck
         phone: record.phone,
         collectedAt: collectedAt.toISOString(),
         lastUpdatedAt: record.updatedAt.toISOString(),
+        ...(record.lastOutcome ? { lastOutcome: record.lastOutcome } : {}),
+        ...(record.lastContactAt ? { lastContactAt: record.lastContactAt.toISOString() } : {}),
       },
     ];
   });

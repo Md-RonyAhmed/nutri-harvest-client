@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
+import Script from 'next/script';
 import { Geist_Mono, Inter, Noto_Serif_Bengali } from 'next/font/google';
 import { TrackingScripts } from '@/components/analytics/tracking-scripts';
+import { analyticsConfig } from '@/config/analytics';
 import { ScrollManager } from '@/components/layout/scroll-manager';
 import { SkipLink } from '@/components/layout/skip-link';
 import { StorefrontRealtimeSync } from '@/components/realtime/storefront-realtime-sync';
@@ -104,6 +106,26 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
             __html: `try{var t=localStorage.getItem('nutriharvest_theme');var d=t==='dark'||((!t||t==='system')&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d){document.documentElement.classList.add('dark');}}catch(e){}`,
           }}
         />
+        {analyticsConfig.isMetaPixelEnabled && (
+          <Script
+            id="meta-pixel-init"
+            strategy="beforeInteractive"
+            dangerouslySetInnerHTML={{
+              __html: `
+                !function(f,b,e,v,n,t,s)
+                {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+                n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+                if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+                n.queue=[];t=b.createElement(e);t.async=!0;
+                t.src=v;s=b.getElementsByTagName(e)[0];
+                s.parentNode.insertBefore(t,s)}(window, document,'script',
+                'https://connect.facebook.net/en_US/fbevents.js');
+                fbq('init', '${analyticsConfig.metaPixelId}');
+                fbq('track', 'PageView');
+              `,
+            }}
+          />
+        )}
       </head>
       <body
         suppressHydrationWarning

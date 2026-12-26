@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { normalizeBdPhone } from '@/lib/order';
 import {
+  clearAbandonedCheckoutContact,
   saveAbandonedCheckout,
   updateAbandonedCheckoutStatus,
 } from '@/lib/services/storefront-analytics';
@@ -42,6 +43,14 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: 'Invalid request fields.' }, { status: 400 });
       }
       await updateAbandonedCheckoutStatus(visitorId, 'submitted');
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === 'clear') {
+      if (Object.keys(data).some((key) => !['action', 'visitorId'].includes(key))) {
+        return NextResponse.json({ error: 'Invalid request fields.' }, { status: 400 });
+      }
+      await clearAbandonedCheckoutContact(visitorId);
       return NextResponse.json({ ok: true });
     }
 

@@ -35,8 +35,17 @@ import {
 } from 'lucide-react';
 import { WhatsAppIcon } from '@/components/icons/brand-icons';
 import {
+  AdminAnalyticsSkeleton,
+  AdminAuditSkeleton,
+  AdminCategoriesSkeleton,
+  AdminOrdersSkeleton,
+  AdminOverviewSkeleton,
+  AdminProductsSkeleton,
+} from '@/components/admin/admin-dashboard-skeletons';
+import {
   OrderStatusBreakdownChart,
   RevenueTrendChart,
+  StorefrontFunnelChart,
 } from '@/components/admin/admin-charts';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
 import { LanguageToggle } from '@/components/layout/language-toggle';
@@ -61,7 +70,7 @@ import {
   StatusBreakdownItem,
   StorefrontAnalyticsStats,
 } from '@/types/admin';
-import { OrderDoc, OrderStatus, VerificationStatus } from '@/types/order';
+import { OrderDoc, OrderFailureReason, OrderStatus, VerificationStatus } from '@/types/order';
 import { CategoryDoc, Product } from '@/types/product';
 import { getDistrictLabel } from '@/data/districts';
 import { getCategoryLabel } from '@/data/category-labels';
@@ -89,6 +98,36 @@ const VERIFICATION_STATUSES: VerificationStatus[] = [
   'CUSTOMER_REFUSED',
   'SUSPECTED_FAKE',
 ];
+
+const FAILURE_REASON_OPTIONS: { value: OrderFailureReason; bn: string; en: string }[] = [
+  { value: 'CUSTOMER_REFUSED_NO_VALID_REASON', bn: 'গ্রাহক কারণ ছাড়া পণ্য নিতে অস্বীকার করেছেন', en: 'Customer refused without a valid reason' },
+  { value: 'CUSTOMER_UNREACHABLE_AFTER_CONFIRMATION', bn: 'কনফার্মের পর গ্রাহকের সাথে যোগাযোগ করা যায়নি', en: 'Customer could not be reached after confirmation' },
+  { value: 'CUSTOMER_CANCELLED_AFTER_CONFIRMATION', bn: 'কনফার্ম করার পর গ্রাহক বাতিল করেছেন', en: 'Customer cancelled after confirmation' },
+  { value: 'CUSTOMER_DETAILS_INVALID', bn: 'গ্রাহকের ফোন/ঠিকানা ভুল ছিল', en: 'Customer phone/address was invalid' },
+  { value: 'COURIER_OR_DELIVERY_ISSUE', bn: 'কুরিয়ার বা ডেলিভারি সমস্যা', en: 'Courier or delivery issue' },
+  { value: 'PRODUCT_OR_QUALITY_ISSUE', bn: 'পণ্য বা মান সংক্রান্ত সমস্যা', en: 'Product or quality issue' },
+  { value: 'OTHER_VALID_REASON', bn: 'অন্য বৈধ কারণ', en: 'Other valid reason' },
+];
+
+const ORDER_STATUS_BADGE_CLASSES: Record<OrderStatus, string> = {
+  PENDING: 'bg-[#D99A00]/15 text-[#9A6B00] dark:text-[#FBBF24]',
+  CONTACTING: 'bg-blue-500/15 text-blue-600 dark:text-blue-400',
+  CONFIRMED: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+  PROCESSING: 'bg-teal-500/15 text-teal-600 dark:text-teal-400',
+  SHIPPED: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400',
+  DELIVERED: 'bg-[#14532D]/15 text-[#14532D] dark:bg-[#22C55E]/15 dark:text-[#4ADE80]',
+  CANCELLED: 'bg-destructive/15 text-destructive',
+  RETURNED: 'bg-muted text-muted-foreground',
+};
+
+const VERIFICATION_STATUS_BADGE_CLASSES: Record<VerificationStatus, string> = {
+  NOT_CONTACTED: 'bg-muted text-muted-foreground',
+  CONTACT_ATTEMPTED: 'bg-blue-500/15 text-blue-600 dark:text-blue-400',
+  CUSTOMER_VERIFIED: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+  UNABLE_TO_REACH: 'bg-[#D99A00]/15 text-[#9A6B00] dark:text-[#FBBF24]',
+  CUSTOMER_REFUSED: 'bg-destructive/15 text-destructive',
+  SUSPECTED_FAKE: 'bg-orange-500/15 text-orange-700 dark:text-orange-300',
+};
 
 function downloadCsv(filename: string, rows: string[][]) {
   const csvContent = rows
@@ -139,6 +178,11 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
   const [tab, setTab] = useState<AdminTab>('overview');
   const [toast, setToast] = useState<string | null>(null);
   const [socketConnected, setSocketConnected] = useState(false);
+  const [isDashboardLoading, setIsDashboardLoading] = useState(true);
+  const [hasLoadedDashboard, setHasLoadedDashboard] = useState(false);
+  const [isOrdersLoading, setIsOrdersLoading] = useState(true);
+  const [isProductsLoading, setIsProductsLoading] = useState(true);
+  const [isCategoriesLoading, setIsCategoriesLoading] = useState(true);
 
   // Overview & Analytics
   const [stats, setStats] = useState<DashboardStats | null>(null);
@@ -146,7 +190,9 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
     visitorSessions: 0,
     pageViews: 0,
     addToCartActions: 0,
+    cartSessions: 0,
     checkoutFormStarts: 0,
+    submittedCheckouts: 0,
     unsubmittedCheckouts: 0,
   });
   const [abandonedCheckoutContacts, setAbandonedCheckoutContacts] = useState<
@@ -177,6 +223,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
   const [selectedOrder, setSelectedOrder] = useState<OrderDoc | null>(null);
   const [editOrderStatus, setEditOrderStatus] = useState<OrderStatus>('PENDING');
   const [editVerifStatus, setEditVerifStatus] = useState<VerificationStatus>('NOT_CONTACTED');
+  const [editFailureReason, setEditFailureReason] = useState<OrderFailureReason | ''>('');
   const [editInternalNotes, setEditInternalNotes] = useState('');
   const [savingOrder, setSavingOrder] = useState(false);
 
@@ -200,6 +247,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
   };
 
   const loadDashboard = useCallback(async () => {
+    setIsDashboardLoading(true);
     try {
       const res = await fetch('/api/admin/dashboard');
       if (res.status === 401) {
@@ -222,13 +270,17 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
       setRecentOrders(data.recentOrders || []);
       setLowStock(data.lowStock || []);
       setAuditLogs(data.auditLogs || []);
+      setHasLoadedDashboard(true);
       setError(null);
     } catch {
       setError(t('ড্যাশবোর্ড লোড করতে সমস্যা হয়েছে।', 'Failed to load dashboard.'));
+    } finally {
+      setIsDashboardLoading(false);
     }
   }, [router, setError, t]);
 
   const loadOrders = useCallback(async () => {
+    setIsOrdersLoading(true);
     try {
       const params = new URLSearchParams();
       if (orderStatusFilter !== 'ALL') params.set('status', orderStatusFilter);
@@ -245,10 +297,13 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
       else setError(data.error || t('অর্ডার তালিকা লোড করতে সমস্যা হয়েছে।', 'Failed to load orders.'));
     } catch {
       setError(t('অর্ডার তালিকা লোড করতে সমস্যা হয়েছে।', 'Failed to load orders.'));
+    } finally {
+      setIsOrdersLoading(false);
     }
   }, [dateFrom, dateTo, orderSearch, orderStatusFilter, router, setError, t]);
 
   const loadProducts = useCallback(async () => {
+    setIsProductsLoading(true);
     try {
       const res = await fetch('/api/admin/products');
       if (res.status === 401) {
@@ -263,10 +318,13 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
       }
     } catch {
       setError(t('পণ্য তালিকা লোড করতে সমস্যা হয়েছে।', 'Failed to load products.'));
+    } finally {
+      setIsProductsLoading(false);
     }
   }, [router, setError, t]);
 
   const loadCategories = useCallback(async () => {
+    setIsCategoriesLoading(true);
     try {
       const res = await fetch('/api/admin/categories');
       if (res.status === 401) {
@@ -281,20 +339,24 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
       }
     } catch {
       setError(t('ক্যাটাগরি লোড করতে সমস্যা হয়েছে।', 'Failed to load categories.'));
+    } finally {
+      setIsCategoriesLoading(false);
     }
   }, [router, setError, t]);
 
   useEffect(() => {
-    let active = true;
-    async function init() {
-      if (!active) return;
-      await Promise.all([loadDashboard(), loadOrders(), loadProducts(), loadCategories()]);
+    async function loadOverviewData() {
+      await Promise.all([loadDashboard(), loadProducts(), loadCategories()]);
     }
-    void init();
-    return () => {
-      active = false;
-    };
-  }, [language, t, loadDashboard, loadOrders, loadProducts, loadCategories]);
+    void loadOverviewData();
+  }, [loadDashboard, loadProducts, loadCategories]);
+
+  useEffect(() => {
+    async function loadOrderData() {
+      await loadOrders();
+    }
+    void loadOrderData();
+  }, [loadOrders]);
 
   useEffect(() => {
     const refreshDashboardWhenVisible = () => {
@@ -316,6 +378,9 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
         return data.token;
       },
       onStatus: setSocketConnected,
+      onReconnect: () => {
+        void Promise.all([loadDashboard(), loadOrders(), loadProducts(), loadCategories()]);
+      },
       onEvent: ({ event, payload }) => {
         if (event === 'order:created') {
           showToast(
@@ -358,6 +423,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
     setSelectedOrder(order);
     setEditOrderStatus(order.orderStatus);
     setEditVerifStatus(order.verificationStatus);
+    setEditFailureReason(order.failureReason ?? '');
     setEditInternalNotes(order.internalNotes || '');
   };
 
@@ -381,6 +447,56 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
     ]);
     setFollowUpOrderDistrict(BD_DISTRICTS[0]);
     setFollowUpOrderAddress('');
+  };
+
+  const updateFollowUpOutcome = async (
+    contact: AbandonedCheckoutContact,
+    outcome: 'no_answer' | 'call_later' | 'declined'
+  ) => {
+    try {
+      const response = await fetch(
+        `/api/admin/abandoned-checkouts/${encodeURIComponent(contact.visitorId)}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ outcome }),
+        }
+      );
+      if (response.status === 401) {
+        router.push('/admin/login');
+        return;
+      }
+      if (!response.ok) {
+        throw new Error(await getResponseError(response, t('ফলো-আপ আপডেট হয়নি।', 'Could not update follow-up.')));
+      }
+
+      if (outcome === 'declined') {
+        setAbandonedCheckoutContacts((current) =>
+          current.filter((entry) => entry.visitorId !== contact.visitorId)
+        );
+        showToast(t('অর্ডার করতে চাননি; ফলো-আপ বন্ধ হয়েছে।', 'Customer declined; follow-up closed.'));
+      } else {
+        const now = new Date().toISOString();
+        setAbandonedCheckoutContacts((current) =>
+          current.map((entry) =>
+            entry.visitorId === contact.visitorId
+              ? { ...entry, lastOutcome: outcome, lastContactAt: now, lastUpdatedAt: now }
+              : entry
+          )
+        );
+        showToast(
+          outcome === 'no_answer'
+            ? t('উত্তর পাওয়া যায়নি; ফলো-আপ তালিকায় রাখা হয়েছে।', 'No answer; kept in the follow-up list.')
+            : t('পরে যোগাযোগের জন্য ফলো-আপ তালিকায় রাখা হয়েছে।', 'Kept in the follow-up list for later contact.')
+        );
+      }
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : t('ফলো-আপ আপডেট হয়নি।', 'Could not update follow-up.')
+      );
+    }
   };
 
   const handleCreateFollowUpOrder = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -453,6 +569,10 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
         body: JSON.stringify({
           orderStatus: editOrderStatus,
           verificationStatus: editVerifStatus,
+          failureReason:
+            editOrderStatus === 'CANCELLED' || editOrderStatus === 'RETURNED'
+              ? editFailureReason || null
+              : null,
           internalNotes: editInternalNotes,
         }),
       });
@@ -835,6 +955,9 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
 
         {/* TAB 1: OVERVIEW */}
         {tab === 'overview' && (
+          isDashboardLoading && !hasLoadedDashboard ? (
+            <AdminOverviewSkeleton />
+          ) : (
           <div className="space-y-6">
             <section className="rounded-2xl border border-border bg-card p-5">
               <div className="mb-4">
@@ -854,39 +977,61 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                     label: t('ভিজিটর সেশন', 'Visitor Sessions'),
                     value: storefrontAnalytics.visitorSessions,
                     icon: Eye,
+                    cardClass: 'border-emerald-500/25 bg-gradient-to-br from-emerald-500/10 via-card to-card',
+                    iconClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+                    valueClass: 'text-emerald-800 dark:text-emerald-200',
                   },
                   {
                     label: t('পেজ ভিউ', 'Page Views'),
                     value: storefrontAnalytics.pageViews,
                     icon: LayoutDashboard,
+                    cardClass: 'border-blue-500/25 bg-gradient-to-br from-blue-500/10 via-card to-card',
+                    iconClass: 'bg-blue-500/15 text-blue-700 dark:text-blue-300',
+                    valueClass: 'text-blue-800 dark:text-blue-200',
                   },
                   {
                     label: t('কার্টে যোগ করার কাজ', 'Add-to-Cart Actions'),
                     value: storefrontAnalytics.addToCartActions,
                     icon: MousePointerClick,
+                    cardClass: 'border-violet-500/25 bg-gradient-to-br from-violet-500/10 via-card to-card',
+                    iconClass: 'bg-violet-500/15 text-violet-700 dark:text-violet-300',
+                    valueClass: 'text-violet-800 dark:text-violet-200',
                   },
                   {
                     label: t('চেকআউট ফর্ম শুরু', 'Checkout Forms Started'),
                     value: storefrontAnalytics.checkoutFormStarts,
                     icon: FilePenLine,
+                    cardClass: 'border-amber-500/25 bg-gradient-to-br from-amber-500/10 via-card to-card',
+                    iconClass: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
+                    valueClass: 'text-amber-900 dark:text-amber-200',
                   },
                   {
-                    label: t('জমা না দেওয়া চেকআউট', 'Unsubmitted Checkouts'),
+                    label: t('অর্ডার জমা না দেওয়া সেশন', 'Unsubmitted Checkout Sessions'),
                     value: storefrontAnalytics.unsubmittedCheckouts,
                     icon: ClipboardX,
+                    cardClass: 'border-rose-500/25 bg-gradient-to-br from-rose-500/10 via-card to-card',
+                    iconClass: 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
+                    valueClass: 'text-rose-800 dark:text-rose-200',
                   },
                 ].map((metric) => {
                   const Icon = metric.icon;
                   return (
                     <div
                       key={metric.label}
-                      className="rounded-xl border border-border bg-background p-4"
+                      className={`rounded-xl border p-4 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:shadow-sm ${metric.cardClass}`}
                     >
-                      <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                        <Icon className="h-4 w-4" />
-                        <span>{metric.label}</span>
+                      <div className="flex items-center gap-2.5">
+                        <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${metric.iconClass}`}>
+                          <Icon className="h-4 w-4" />
+                        </span>
+                        <span className="text-xs font-semibold text-foreground">{metric.label}</span>
                       </div>
-                      <p className="mt-2 text-2xl font-bold">{metric.value.toLocaleString()}</p>
+                      <p className={`mt-3 text-3xl font-bold tracking-tight tabular-nums ${metric.valueClass}`}>
+                        {metric.value.toLocaleString()}
+                      </p>
+                      <p className="mt-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                        {t('গত ৩০ দিন', 'Last 30 days')}
+                      </p>
                     </div>
                   );
                 })}
@@ -894,18 +1039,18 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
               <div className="mt-5 border-t border-border pt-5">
                 <div className="mb-3">
                   <h3 className="text-sm font-bold">
-                    {t('অসম্পন্ন চেকআউট ফলো-আপ', 'Incomplete Checkout Follow-ups')}
+                    {t('অসম্পন্ন চেকআউট ফলো-আপ', 'Incomplete Checkout Follow-ups')} ({abandonedCheckoutContacts.length})
                   </h3>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {t(
-                      'চেকআউটে দেওয়া বৈধ নাম ও ফোন নম্বর অর্ডার সম্পন্ন না হলে যোগাযোগের জন্য দেখানো হয়। অর্ডার জমা দিলে বা যোগাযোগ সম্পন্ন হিসেবে চিহ্নিত করলে তথ্য মুছে যায়; অন্যথায় ৩০ দিনের মধ্যে স্বয়ংক্রিয়ভাবে মুছে যাবে।',
-                      'Valid names and phone numbers entered at checkout are listed if no order is placed. Details are deleted when an order is submitted or the follow-up is marked complete; otherwise they expire after 30 days.'
+                      'বৈধ নাম ও ফোন দিয়ে অর্ডার জমা না দিলে এখানে আসে। উত্তর না পেলে বা পরে যোগাযোগ করতে হলে তালিকায় থাকে; অর্ডার না চাইলে, অর্ডার তৈরি হলে, অথবা ফলো-আপ বন্ধ করলে যোগাযোগের তথ্য মুছে যায়। অন্যথায় ৩০ দিনে মুছে যাবে।',
+                      'Valid names and phone numbers appear here when no order is submitted. No answer and call-later outcomes stay on the list. Contact details are deleted when an order is created, the customer declines, or follow-up is closed; otherwise they expire after 30 days.'
                     )}
                   </p>
                 </div>
                 {abandonedCheckoutContacts.length === 0 ? (
                   <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
-                    {t('এখনো কোনো অসম্পন্ন চেকআউট নেই।', 'No incomplete checkouts yet.')}
+                    {t('এখনো কোনো সংরক্ষিত নাম-ফোনসহ অসম্পন্ন চেকআউট নেই।', 'No incomplete checkouts with saved contact details yet.')}
                   </p>
                 ) : (
                   <div className="space-y-2">
@@ -939,6 +1084,16 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                               language === 'bn' ? 'bn-BD' : 'en-US'
                             )}
                           </p>
+                          {contact.lastOutcome && (
+                            <p className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-300">
+                              {contact.lastOutcome === 'no_answer'
+                                ? t('শেষ চেষ্টা: উত্তর পাওয়া যায়নি', 'Last attempt: No answer')
+                                : t('শেষ চেষ্টা: পরে যোগাযোগ করতে হবে', 'Last outcome: Call later')}
+                              {contact.lastContactAt && (
+                                <> · {new Date(contact.lastContactAt).toLocaleString(language === 'bn' ? 'bn-BD' : 'en-US')}</>
+                              )}
+                            </p>
+                          )}
                         </div>
                         <div className="flex shrink-0 flex-wrap gap-2">
                           <Button
@@ -949,6 +1104,33 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                           >
                             <ShoppingCart className="mr-1.5 h-3.5 w-3.5" />
                             {t('নিশ্চিত অর্ডার তৈরি', 'Create Confirmed Order')}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => void updateFollowUpOutcome(contact, 'no_answer')}
+                            className="cursor-pointer"
+                          >
+                            {t('উত্তর নেই', 'No answer')}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => void updateFollowUpOutcome(contact, 'call_later')}
+                            className="cursor-pointer"
+                          >
+                            {t('পরে যোগাযোগ', 'Call later')}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => void updateFollowUpOutcome(contact, 'declined')}
+                            className="cursor-pointer"
+                          >
+                            {t('অর্ডার করবেন না', 'Not ordering')}
                           </Button>
                           <Button
                             type="button"
@@ -994,9 +1176,12 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
 
             {/* 6 KPI Cards */}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-              <div className="rounded-2xl border border-border bg-card p-4">
-                <p className="text-xs font-medium text-muted-foreground">{t('সম্পন্ন বিক্রয় (Delivered)', 'Delivered Sales')}</p>
-                <p className="mt-1 text-2xl font-bold text-[#14532D] dark:text-[#4ADE80]">
+              <div className="group rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-500/10 via-card to-card p-4 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:shadow-sm">
+                <div className="flex items-center gap-2.5">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"><TrendingUp className="h-4 w-4" /></span>
+                  <p className="text-xs font-semibold text-foreground">{t('সম্পন্ন বিক্রয় (Delivered)', 'Delivered Sales')}</p>
+                </div>
+                <p className="mt-3 text-2xl font-bold tracking-tight tabular-nums text-emerald-800 dark:text-emerald-200">
                   {formatBdt(stats?.deliveredSalesTotal ?? 0, language)}
                 </p>
                 <p className="mt-1 text-[11px] text-muted-foreground">
@@ -1004,9 +1189,12 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-border bg-card p-4">
-                <p className="text-xs font-medium text-muted-foreground">{t('অ্যাক্টিভ পাইপলাইন', 'Active Pipeline')}</p>
-                <p className="mt-1 text-2xl font-bold text-[#9A6B00] dark:text-[#FBBF24]">
+              <div className="group rounded-2xl border border-amber-500/25 bg-gradient-to-br from-amber-500/10 via-card to-card p-4 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:shadow-sm">
+                <div className="flex items-center gap-2.5">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-amber-500/15 text-amber-800 dark:text-amber-300"><Radio className="h-4 w-4" /></span>
+                  <p className="text-xs font-semibold text-foreground">{t('অ্যাক্টিভ পাইপলাইন', 'Active Pipeline')}</p>
+                </div>
+                <p className="mt-3 text-2xl font-bold tracking-tight tabular-nums text-amber-900 dark:text-amber-200">
                   {formatBdt(stats?.pipelineSalesTotal ?? 0, language)}
                 </p>
                 <p className="mt-1 text-[11px] text-muted-foreground">
@@ -1014,33 +1202,45 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-border bg-card p-4">
-                <p className="text-xs font-medium text-muted-foreground">{t('মোট অর্ডার', 'Total Orders')}</p>
-                <p className="mt-1 text-2xl font-bold">{stats?.totalOrders ?? 0}</p>
+              <div className="group rounded-2xl border border-blue-500/25 bg-gradient-to-br from-blue-500/10 via-card to-card p-4 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:shadow-sm">
+                <div className="flex items-center gap-2.5">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-blue-500/15 text-blue-700 dark:text-blue-300"><ClipboardList className="h-4 w-4" /></span>
+                  <p className="text-xs font-semibold text-foreground">{t('মোট অর্ডার', 'Total Orders')}</p>
+                </div>
+                <p className="mt-3 text-2xl font-bold tracking-tight tabular-nums text-blue-800 dark:text-blue-200">{stats?.totalOrders ?? 0}</p>
                 <p className="mt-1 text-[11px] text-muted-foreground">
                   {t('Confirmed:', 'Confirmed:')} {stats?.confirmedOrders ?? 0} • {t('Cancelled:', 'Cancelled:')} {stats?.cancelledOrders ?? 0}
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-border bg-card p-4">
-                <p className="text-xs font-medium text-muted-foreground">{t('গড় অর্ডার মূল্য (AOV)', 'Average Order Value (AOV)')}</p>
-                <p className="mt-1 text-2xl font-bold">{formatBdt(stats?.averageOrderValue ?? 0, language)}</p>
+              <div className="group rounded-2xl border border-violet-500/25 bg-gradient-to-br from-violet-500/10 via-card to-card p-4 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:shadow-sm">
+                <div className="flex items-center gap-2.5">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-violet-500/15 text-violet-700 dark:text-violet-300"><BarChart3 className="h-4 w-4" /></span>
+                  <p className="text-xs font-semibold text-foreground">{t('গড় অর্ডার মূল্য (AOV)', 'Average Order Value (AOV)')}</p>
+                </div>
+                <p className="mt-3 text-2xl font-bold tracking-tight tabular-nums text-violet-800 dark:text-violet-200">{formatBdt(stats?.averageOrderValue ?? 0, language)}</p>
                 <p className="mt-1 text-[11px] text-muted-foreground">
                   {t('High Risk:', 'High Risk:')} {stats?.highRiskOrders ?? 0}
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-border bg-card p-4">
-                <p className="text-xs font-medium text-muted-foreground">{t('ক্রেতা (Customers)', 'Customers')}</p>
-                <p className="mt-1 text-2xl font-bold">{stats?.uniqueCustomers ?? 0}</p>
+              <div className="group rounded-2xl border border-cyan-500/25 bg-gradient-to-br from-cyan-500/10 via-card to-card p-4 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:shadow-sm">
+                <div className="flex items-center gap-2.5">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-cyan-500/15 text-cyan-800 dark:text-cyan-300"><Users className="h-4 w-4" /></span>
+                  <p className="text-xs font-semibold text-foreground">{t('ক্রেতা (Customers)', 'Customers')}</p>
+                </div>
+                <p className="mt-3 text-2xl font-bold tracking-tight tabular-nums text-cyan-900 dark:text-cyan-200">{stats?.uniqueCustomers ?? 0}</p>
                 <p className="mt-1 text-[11px] text-muted-foreground">
                   {t('Repeat Buyers:', 'Repeat Buyers:')} {stats?.repeatCustomers ?? 0}
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-border bg-card p-4">
-                <p className="text-xs font-medium text-muted-foreground">{t('ইনভেন্টরি হেলথ', 'Inventory Health')}</p>
-                <p className="mt-1 text-2xl font-bold">{stats?.totalInventoryUnits ?? 0} pcs</p>
+              <div className="group rounded-2xl border border-teal-500/25 bg-gradient-to-br from-teal-500/10 via-card to-card p-4 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:shadow-sm">
+                <div className="flex items-center gap-2.5">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-teal-500/15 text-teal-800 dark:text-teal-300"><Package className="h-4 w-4" /></span>
+                  <p className="text-xs font-semibold text-foreground">{t('ইনভেন্টরি হেলথ', 'Inventory Health')}</p>
+                </div>
+                <p className="mt-3 text-2xl font-bold tracking-tight tabular-nums text-teal-900 dark:text-teal-200">{stats?.totalInventoryUnits ?? 0} pcs</p>
                 <p className="mt-1 text-[11px] text-[#9A6B00] dark:text-[#FBBF24]">
                   {t('Low:', 'Low:')} {stats?.lowStockProducts ?? 0} • {t('Out:', 'Out:')} {stats?.outOfStockProducts ?? 0}
                 </p>
@@ -1059,6 +1259,8 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                 />
               </div>
             </div>
+
+            <StorefrontFunnelChart stats={storefrontAnalytics} />
 
             {/* Recent Orders & Low Stock */}
             <div className="grid gap-6 lg:grid-cols-2">
@@ -1094,7 +1296,9 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                           <p className="text-xs text-muted-foreground">{getDistrictLabel(o.district, language)}</p>
                         </div>
                         <div className="text-right">
-                          <Badge>{o.orderStatus}</Badge>
+                          <Badge className={ORDER_STATUS_BADGE_CLASSES[o.orderStatus]}>
+                            {o.orderStatus}
+                          </Badge>
                           <p className="mt-1 text-xs font-bold">{formatBdt(o.totalAmount, language)}</p>
                         </div>
                       </button>
@@ -1148,10 +1352,14 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
               </div>
             </div>
           </div>
+          )
         )}
 
         {/* TAB 2: ORDERS */}
         {tab === 'orders' && (
+          isOrdersLoading ? (
+            <AdminOrdersSkeleton />
+          ) : (
           <div className="space-y-4">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex flex-wrap flex-1 gap-2">
@@ -1240,10 +1448,14 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                       <td className="px-4 py-3 text-xs">{getDistrictLabel(order.district, language)}</td>
                       <td className="px-4 py-3 font-bold">{formatBdt(order.totalAmount, language)}</td>
                       <td className="px-4 py-3">
-                        <Badge>{order.orderStatus}</Badge>
+                        <Badge className={ORDER_STATUS_BADGE_CLASSES[order.orderStatus]}>
+                          {order.orderStatus}
+                        </Badge>
                       </td>
                       <td className="px-4 py-3">
-                        <Badge variant="outline">{order.verificationStatus}</Badge>
+                        <Badge className={VERIFICATION_STATUS_BADGE_CLASSES[order.verificationStatus]}>
+                          {order.verificationStatus}
+                        </Badge>
                       </td>
                       <td className="px-4 py-3">
                         {order.riskScore > 0 ? (
@@ -1278,10 +1490,14 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
               </table>
             </div>
           </div>
+          )
         )}
 
         {/* TAB 3: ANALYTICS & SALES REPORTS */}
         {tab === 'analytics' && (
+          isDashboardLoading && !hasLoadedDashboard ? (
+            <AdminAnalyticsSkeleton />
+          ) : (
           <div className="space-y-6">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
@@ -1425,10 +1641,14 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
               </div>
             </div>
           </div>
+          )
         )}
 
         {/* TAB 4: INVENTORY & PRODUCTS */}
         {tab === 'products' && (
+          isProductsLoading ? (
+            <AdminProductsSkeleton />
+          ) : (
           <div className="space-y-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-wrap items-center gap-2">
@@ -1577,10 +1797,14 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
               })}
             </div>
           </div>
+          )
         )}
 
         {/* TAB 5: CATEGORIES */}
         {tab === 'categories' && (
+          isCategoriesLoading ? (
+            <AdminCategoriesSkeleton />
+          ) : (
           <div className="max-w-2xl space-y-6">
             <form
               onSubmit={handleAddCategory}
@@ -1632,10 +1856,14 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
               ))}
             </div>
           </div>
+          )
         )}
 
         {/* TAB 6: AUDIT LOG */}
         {tab === 'audit' && (
+          isDashboardLoading && !hasLoadedDashboard ? (
+            <AdminAuditSkeleton />
+          ) : (
           <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
             <h2 className="text-lg font-bold">{t('সাম্প্রতিক অডিট লগ (Audit Activity)', 'Recent Audit Log')}</h2>
             {auditLogs.length === 0 ? (
@@ -1661,6 +1889,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
               </div>
             )}
           </div>
+          )
         )}
       </main>
       </div>
@@ -2035,6 +2264,30 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
               </div>
             </div>
 
+            {(editOrderStatus === 'CANCELLED' || editOrderStatus === 'RETURNED') && (
+              <div className="space-y-1">
+                <Label>{t('বাতিল/রিটার্নের কারণ (আবশ্যক)', 'Cancellation/return reason (required)')}</Label>
+                <select
+                  value={editFailureReason}
+                  onChange={(e) => setEditFailureReason(e.target.value as OrderFailureReason | '')}
+                  className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"
+                >
+                  <option value="">{t('কারণ নির্বাচন করুন', 'Select a reason')}</option>
+                  {FAILURE_REASON_OPTIONS.map((reason) => (
+                    <option key={reason.value} value={reason.value}>
+                      {language === 'bn' ? reason.bn : reason.en}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-muted-foreground">
+                  {t(
+                    'গ্রাহকের কারণে হওয়া ব্যর্থতা ভবিষ্যৎ অর্ডারের risk score বাড়াবে; কুরিয়ার/পণ্যের সমস্যা বাড়াবে না।',
+                    'Customer-caused failures raise future order risk; courier or product issues do not.'
+                  )}
+                </p>
+              </div>
+            )}
+
             <div className="space-y-1">
               <Label>{t('Internal Notes', 'Internal Notes')}</Label>
               <Textarea
@@ -2057,7 +2310,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
               </Button>
               <Button
                 type="button"
-                disabled={savingOrder}
+                disabled={savingOrder || ((editOrderStatus === 'CANCELLED' || editOrderStatus === 'RETURNED') && !editFailureReason)}
                 onClick={() => void handleSaveOrder()}
                 className="bg-[#14532D] text-white hover:bg-[#166534] cursor-pointer"
               >

@@ -51,6 +51,7 @@ type RealtimeHub = {
   connections: Set<Connection>;
   reader: ReturnType<NonNullable<typeof realtimeRedis>['duplicate']> | null;
   reading: boolean;
+  cursor: string | null;
 };
 
 const globalForRealtime = globalThis as typeof globalThis & {
@@ -64,6 +65,7 @@ const hub =
     connections: new Set(),
     reader: null,
     reading: false,
+    cursor: null,
   });
 
 function sendEvent(connection: Connection, event: RealtimeEvent): void {
@@ -80,7 +82,11 @@ function sendEvent(connection: Connection, event: RealtimeEvent): void {
 
 function deliverLocally(event: RealtimeEvent): void {
   for (const connection of hub.connections) {
-    if (connection.room === (event.room ?? null)) sendEvent(connection, event);
+    const shouldDeliver =
+      event.room === undefined
+        ? connection.room === null || connection.room === 'admin'
+        : connection.room === event.room;
+    if (shouldDeliver) sendEvent(connection, event);
   }
 }
 
@@ -100,11 +106,12 @@ async function readEvents(initialCursor?: string): Promise<void> {
   hub.reading = true;
 
   try {
-    let lastId = initialCursor;
+    let lastId = initialCursor ?? hub.cursor ?? undefined;
     if (!lastId) {
       const tail = await realtimeRedis.xrevrange(REALTIME_STREAM_KEY, '+', '-', 'COUNT', 1);
       lastId = tail[0]?.[0] ?? '0-0';
     }
+    hub.cursor = lastId;
 
     while (hub.reading && hub.connections.size > 0) {
       const entries = (await reader.xread(
@@ -122,6 +129,7 @@ async function readEvents(initialCursor?: string): Promise<void> {
       for (const [, streamEntries] of entries) {
         for (const [id, rawFields] of streamEntries) {
           lastId = id;
+          hub.cursor = id;
           const fields = decodeStreamFields(rawFields);
           if (fields.origin === hub.instanceId || !fields.event || !fields.payload) continue;
 
@@ -157,7 +165,7 @@ async function readEvents(initialCursor?: string): Promise<void> {
     }
     reader.disconnect();
     if (hub.connections.size > 0 && !hub.reading) {
-      setTimeout(() => void readEvents(), 1000);
+      setTimeout(() => void readEvents(hub.cursor ?? undefined), 1000);
     }
   }
 }

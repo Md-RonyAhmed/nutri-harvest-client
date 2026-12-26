@@ -14,6 +14,7 @@ function makeEventId(prefix: string): string {
 }
 
 const ANALYTICS_VISITOR_KEY = 'nutriharvest_analytics_visitor';
+const pendingOncePerSessionEvents = new Set<string>();
 
 export function getAnalyticsVisitorId(): string | null {
   if (typeof window === 'undefined') return null;
@@ -46,8 +47,11 @@ function sendAnonymousStorefrontEvent(
     if (!visitorId) return;
 
     const onceKey = `${ANALYTICS_VISITOR_KEY}:${eventType}`;
-    if (oncePerSession && storage.getItem(onceKey)) return;
-    if (oncePerSession) storage.setItem(onceKey, '1');
+    if (
+      oncePerSession &&
+      (storage.getItem(onceKey) || pendingOncePerSessionEvents.has(onceKey))
+    ) return;
+    if (oncePerSession) pendingOncePerSessionEvents.add(onceKey);
 
     void fetch('/api/analytics/track', {
       method: 'POST',
@@ -61,12 +65,16 @@ function sendAnonymousStorefrontEvent(
     }).then((response) => {
       if (!response.ok) {
         console.error(`Storefront analytics event failed (${response.status}).`);
+        return;
       }
+      if (oncePerSession) storage.setItem(onceKey, '1');
     }).catch((error: unknown) => {
       console.error(
         'Could not send storefront analytics event:',
         error instanceof Error ? error.message : 'Unknown error'
       );
+    }).finally(() => {
+      if (oncePerSession) pendingOncePerSessionEvents.delete(onceKey);
     });
   } catch (error) {
     console.error(
@@ -114,6 +122,15 @@ function sendFbqAndCapi(
         customData: params ?? {},
       }),
       keepalive: true,
+    }).then((response) => {
+      if (!response.ok) {
+        console.error(`Meta CAPI event failed (${response.status}).`);
+      }
+    }).catch((error: unknown) => {
+      console.error(
+        'Could not send Meta CAPI event:',
+        error instanceof Error ? error.message : 'Unknown error'
+      );
     });
   } catch {
     // Ignore CAPI errors
@@ -123,7 +140,7 @@ function sendFbqAndCapi(
 /**
  * Centralized tracking facade.
  * Privacy & COD rule: Never pass raw PII or fire `Purchase` from browser.
- * `Purchase` is only triggered server-side when an order reaches `DELIVERED`.
+ * `Purchase` is only triggered server-side after an admin confirms a COD order.
  */
 export const trackEvent = {
   pageView() {
@@ -138,7 +155,7 @@ export const trackEvent = {
     sendGa('view_item', {
       currency: 'BDT',
       value: price ?? 0,
-      items: [{ item_id: productId, item_name: nameEn, item_category: category }],
+      items: [{ item_id: productId, item_name: nameEn, item_category: category, ...(price !== null ? { price } : {}) }],
     });
     sendFbqAndCapi('ViewContent', {
       content_ids: [productId],
@@ -160,6 +177,7 @@ export const trackEvent = {
           item_id: productId,
           item_name: nameEn,
           item_variant: variantLabel,
+          ...(price !== null ? { price } : {}),
           quantity: qty,
         },
       ],
@@ -174,44 +192,46 @@ export const trackEvent = {
     });
   },
 
-  beginCheckout(itemCount: number, subtotal: number) {
+  beginCheckout(
+    items: { productId: string; name: string; variant: string; quantity: number; price: number | null }[],
+    subtotal: number
+  ) {
     sendGa('begin_checkout', {
       currency: 'BDT',
       value: subtotal,
-      item_count: itemCount,
+      items: items.map((item) => ({
+        item_id: item.productId,
+        item_name: item.name,
+        item_variant: item.variant,
+        ...(item.price !== null ? { price: item.price } : {}),
+        quantity: item.quantity,
+      })),
     });
     sendFbqAndCapi('InitiateCheckout', {
-      num_items: itemCount,
+      num_items: items.reduce((count, item) => count + item.quantity, 0),
       currency: 'BDT',
       ...(subtotal > 0 ? { value: subtotal } : {}),
     });
   },
 
-  orderSubmittedLead(orderId: string, itemCount: number, subtotal: number) {
-    sendAnonymousStorefrontEvent('order_submitted', true);
-    const visitorId = getAnalyticsVisitorId();
-    if (visitorId) {
-      void fetch('/api/analytics/abandoned-checkout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'submitted', visitorId }),
-        keepalive: true,
-      }).then((response) => {
-        if (!response.ok) {
-          console.error(`Could not update abandoned checkout (${response.status}).`);
-        }
-      }).catch((error: unknown) => {
-        console.error(
-          'Could not update abandoned checkout:',
-          error instanceof Error ? error.message : 'Unknown error'
-        );
-      });
-    }
+  orderSubmittedLead(
+    orderId: string,
+    items: { productId: string; name: string; variant: string; quantity: number; price: number | null }[],
+    subtotal: number
+  ) {
+    const itemCount = items.reduce((count, item) => count + item.quantity, 0);
     sendGa('generate_lead', {
       currency: 'BDT',
       value: subtotal,
       item_count: itemCount,
       transaction_id: orderId,
+      items: items.map((item) => ({
+        item_id: item.productId,
+        item_name: item.name,
+        item_variant: item.variant,
+        ...(item.price !== null ? { price: item.price } : {}),
+        quantity: item.quantity,
+      })),
     });
     if (analyticsConfig.isMetaPixelEnabled && typeof window !== 'undefined' && window.fbq) {
       try {

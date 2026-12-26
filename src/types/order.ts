@@ -18,6 +18,15 @@ export type VerificationStatus =
   | 'CUSTOMER_REFUSED'
   | 'SUSPECTED_FAKE';
 
+export type OrderFailureReason =
+  | 'CUSTOMER_REFUSED_NO_VALID_REASON'
+  | 'CUSTOMER_UNREACHABLE_AFTER_CONFIRMATION'
+  | 'CUSTOMER_CANCELLED_AFTER_CONFIRMATION'
+  | 'CUSTOMER_DETAILS_INVALID'
+  | 'COURIER_OR_DELIVERY_ISSUE'
+  | 'PRODUCT_OR_QUALITY_ISSUE'
+  | 'OTHER_VALID_REASON';
+
 export interface CartItem {
   productId: string;
   variantId: string;
@@ -86,10 +95,12 @@ export interface OrderDoc {
   orderStatus: OrderStatus;
   verificationStatus: VerificationStatus;
   internalNotes?: string;
+  failureReason?: OrderFailureReason;
   riskScore: number;
   riskReasons: string[];
   capiPurchaseSent?: boolean;
   capiPurchaseSentAt?: string;
+  analyticsVisitorId?: string;
   utm?: Record<string, string>;
   history: OrderHistoryEntry[];
   createdAt: string;

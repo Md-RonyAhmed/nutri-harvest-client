@@ -1,10 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { emitRealtimeEvent } from '@/lib/realtime';
 import { createOrderInDb } from '@/lib/services/orders';
+import {
+  recordStorefrontAnalyticsEvent,
+  updateAbandonedCheckoutStatus,
+} from '@/lib/services/storefront-analytics';
+
+const UUID_PATTERN = /^[\da-f]{8}-[\da-f]{4}-[1-8][\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
+    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+      return NextResponse.json({ error: 'Invalid order details.' }, { status: 400 });
+    }
+    const visitorId = body.visitorId;
+    if (visitorId !== undefined && (typeof visitorId !== 'string' || !UUID_PATTERN.test(visitorId))) {
+      return NextResponse.json({ error: 'Invalid visitor session.' }, { status: 400 });
+    }
 
     const clientIp =
       request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
@@ -26,7 +39,17 @@ export async function POST(request: NextRequest) {
       clientIp,
       userAgent,
       eventSourceUrl,
+      visitorId,
     });
+
+    if (visitorId) {
+      await updateAbandonedCheckoutStatus(visitorId, 'submitted');
+      await recordStorefrontAnalyticsEvent({
+        eventId: `order_submitted_${result.order.orderId}`,
+        visitorId,
+        eventType: 'order_submitted',
+      });
+    }
 
     if (!result.duplicate) {
       await emitRealtimeEvent(

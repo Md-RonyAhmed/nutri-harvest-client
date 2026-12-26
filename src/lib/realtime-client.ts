@@ -15,14 +15,17 @@ interface RealtimeConnectionOptions {
   getToken: () => Promise<string>;
   onEvent: (event: RealtimeEvent) => void;
   onStatus?: (connected: boolean) => void;
+  onReconnect?: () => void;
 }
 
 export function connectRealtime({
   getToken,
   onEvent,
   onStatus,
+  onReconnect,
 }: RealtimeConnectionOptions): () => void {
   let stopped = false;
+  let hasConnected = false;
   let reconnectDelay = 1000;
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   let socket: WebSocket | null = null;
@@ -54,6 +57,8 @@ export function connectRealtime({
       connection.addEventListener('open', () => {
         reconnectDelay = 1000;
         onStatus?.(true);
+        if (hasConnected) onReconnect?.();
+        hasConnected = true;
       });
 
       connection.addEventListener('message', (message) => {

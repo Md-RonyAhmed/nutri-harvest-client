@@ -3,7 +3,10 @@ import { requireAdmin } from '@/lib/auth';
 import { isDatabaseConfigured, getDb } from '@/lib/db';
 import { emitRealtimeEvent } from '@/lib/realtime';
 import { createOrderInDb } from '@/lib/services/orders';
-import { updateAbandonedCheckoutStatus } from '@/lib/services/storefront-analytics';
+import {
+  recordStorefrontAnalyticsEvent,
+  updateAbandonedCheckoutStatus,
+} from '@/lib/services/storefront-analytics';
 import { OrderDoc } from '@/types/order';
 
 const UUID_PATTERN = /^[\da-f]{8}-([\da-f]{4}-){3}[\da-f]{12}$/i;
@@ -69,6 +72,7 @@ export async function POST(request: NextRequest) {
         address: data.address,
         idempotencyKey: data.idempotencyKey,
         items: data.items,
+        visitorId: data.visitorId,
       },
       {
         initialOrderStatus: 'CONFIRMED',
@@ -79,24 +83,31 @@ export async function POST(request: NextRequest) {
     );
 
     await updateAbandonedCheckoutStatus(data.visitorId, 'submitted');
-    const db = await getDb();
-    await db.collection('auditLogs').insertOne({
-      type: 'ORDER_CREATED_FROM_FOLLOW_UP',
-      orderId: result.order.orderId,
-      actor: admin.email,
-      createdAt: new Date().toISOString(),
+    await recordStorefrontAnalyticsEvent({
+      eventId: `order_submitted_${result.order.orderId}`,
+      visitorId: data.visitorId,
+      eventType: 'order_submitted',
     });
-    await emitRealtimeEvent(
-      'order:created',
-      {
+    if (!result.duplicate) {
+      const db = await getDb();
+      await db.collection('auditLogs').insertOne({
+        type: 'ORDER_CREATED_FROM_FOLLOW_UP',
         orderId: result.order.orderId,
-        orderStatus: result.order.orderStatus,
-        totalAmount: result.order.totalAmount,
-        district: result.order.district,
-        createdAt: result.order.createdAt,
-      },
-      'admin'
-    );
+        actor: admin.email,
+        createdAt: new Date().toISOString(),
+      });
+      await emitRealtimeEvent(
+        'order:created',
+        {
+          orderId: result.order.orderId,
+          orderStatus: result.order.orderStatus,
+          totalAmount: result.order.totalAmount,
+          district: result.order.district,
+          createdAt: result.order.createdAt,
+        },
+        'admin'
+      );
+    }
 
     return NextResponse.json({ order: result.order }, { status: result.duplicate ? 200 : 201 });
   } catch (error) {

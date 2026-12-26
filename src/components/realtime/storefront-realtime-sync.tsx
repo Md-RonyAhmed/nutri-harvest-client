@@ -20,6 +20,7 @@ export function StorefrontRealtimeSync({ enabled }: { enabled: boolean }) {
         const data = (await response.json()) as { token: string };
         return data.token;
       },
+      onReconnect: () => router.refresh(),
       onEvent: ({ event }) => {
         if (
           event === 'product:created' ||

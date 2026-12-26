@@ -46,7 +46,9 @@ export interface StorefrontAnalyticsStats {
   visitorSessions: number;
   pageViews: number;
   addToCartActions: number;
+  cartSessions: number;
   checkoutFormStarts: number;
+  submittedCheckouts: number;
   unsubmittedCheckouts: number;
 }
 
@@ -56,6 +58,8 @@ export interface AbandonedCheckoutContact {
   phone: string;
   collectedAt: string;
   lastUpdatedAt: string;
+  lastOutcome?: 'no_answer' | 'call_later';
+  lastContactAt?: string;
 }
 
 export interface DailyMetricPoint {

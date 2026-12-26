@@ -8,7 +8,6 @@ import { ArrowRight, Check, PackagePlus, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { useOrder } from '@/context/order-context';
-import { trackEvent } from '@/lib/analytics';
 import { getMediaUrl } from '@/lib/media';
 import { formatBdt } from '@/lib/order';
 import { CategoryDoc, Product } from '@/types/product';
@@ -26,7 +25,6 @@ function ProductCard({ product }: { product: Product }) {
 
   const handleAdd = () => {
     if (!selectedVariant) return;
-    trackEvent.viewProduct(product.id, product.nameEn, product.category, selectedVariant.price);
     addItem(product, selectedVariant, 1);
     setJustAdded(true);
     setTimeout(() => setJustAdded(false), 1500);

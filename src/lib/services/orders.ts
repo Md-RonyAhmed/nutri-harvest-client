@@ -9,10 +9,64 @@ import {
   OrderDoc,
   OrderHistoryEntry,
   OrderItemSnapshot,
+  OrderFailureReason,
   OrderStatus,
   VerificationStatus,
 } from '@/types/order';
 import { Product } from '@/types/product';
+
+const CUSTOMER_FAULT_FAILURE_REASONS: OrderFailureReason[] = [
+  'CUSTOMER_REFUSED_NO_VALID_REASON',
+  'CUSTOMER_UNREACHABLE_AFTER_CONFIRMATION',
+  'CUSTOMER_CANCELLED_AFTER_CONFIRMATION',
+  'CUSTOMER_DETAILS_INVALID',
+];
+
+async function calculateFraudRisk(params: {
+  ordersCol: Collection<OrderDoc>;
+  phone: string;
+  totalQty: number;
+  subtotal: number;
+  excludeOrderId?: string;
+  includeCurrentCustomerFault?: boolean;
+}): Promise<{ riskScore: number; riskReasons: string[] }> {
+  const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const recentFilter: Record<string, unknown> = { phone: params.phone, createdAt: { $gte: oneDayAgo } };
+  const failureFilter: Record<string, unknown> = {
+    phone: params.phone,
+    orderStatus: { $in: ['CANCELLED', 'RETURNED'] },
+    failureReason: { $in: CUSTOMER_FAULT_FAILURE_REASONS },
+  };
+  if (params.excludeOrderId) {
+    recentFilter.orderId = { $ne: params.excludeOrderId };
+    failureFilter.orderId = { $ne: params.excludeOrderId };
+  }
+
+  const [recentOrders, previousCustomerFaults] = await Promise.all([
+    params.ordersCol.countDocuments(recentFilter),
+    params.ordersCol.countDocuments(failureFilter),
+  ]);
+
+  const riskReasons: string[] = [];
+  let riskScore = 0;
+  if (recentOrders >= 2) {
+    riskScore += 35;
+    riskReasons.push(`গত ২৪ ঘণ্টায় একই নম্বর থেকে আগে ${recentOrders}টি অর্ডার`);
+  }
+
+  const customerFaultCount = previousCustomerFaults + (params.includeCurrentCustomerFault ? 1 : 0);
+  if (customerFaultCount > 0) {
+    riskScore += Math.min(70, 40 + (customerFaultCount - 1) * 20);
+    riskReasons.push(`মোট ${customerFaultCount}টি customer-side delivery failure/return রেকর্ড হয়েছে`);
+  }
+
+  if (params.totalQty >= 10 || params.subtotal >= 10000) {
+    riskScore += 20;
+    riskReasons.push('বড় পরিমাণের অর্ডার (যাচাই প্রয়োজন)');
+  }
+
+  return { riskScore: Math.min(100, riskScore), riskReasons };
+}
 
 export interface CreateOrderRequestInput {
   customerName: string;
@@ -27,6 +81,7 @@ export interface CreateOrderRequestInput {
   clientIp?: string;
   userAgent?: string;
   eventSourceUrl?: string;
+  visitorId?: string;
 }
 
 function generateOrderId(): string {
@@ -172,34 +227,14 @@ export async function createOrderInDb(
     });
   }
 
-  // Basic fraud-risk scoring (admin aid only; never auto-cancels)
-  const riskReasons: string[] = [];
-  let riskScore = 0;
-
-  const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-  const recentOrdersByPhone = await ordersCol
-    .find({ phone, createdAt: { $gte: oneDayAgo } })
-    .toArray();
-
-  if (recentOrdersByPhone.length >= 2) {
-    riskScore += 35;
-    riskReasons.push(`গত ২৪ ঘণ্টায় একই নম্বর থেকে ${recentOrdersByPhone.length}টি অর্ডার`);
-  }
-
-  const cancelledCount = await ordersCol.countDocuments({
-    phone,
-    orderStatus: { $in: ['CANCELLED', 'RETURNED'] },
-  });
-  if (cancelledCount >= 1) {
-    riskScore += 30;
-    riskReasons.push(`পূর্বে ${cancelledCount}টি বাতিল/রিটার্ন অর্ডার রয়েছে`);
-  }
-
   const totalQty = itemSnapshots.reduce((acc, it) => acc + it.quantity, 0);
-  if (totalQty >= 10 || subtotal >= 10000) {
-    riskScore += 20;
-    riskReasons.push('বড় পরিমাণের অর্ডার (যাচাই প্রয়োজন)');
-  }
+  // Admin review aid: customer-caused delivery failures count; carrier/product issues do not.
+  const { riskScore, riskReasons } = await calculateFraudRisk({
+    ordersCol,
+    phone,
+    totalQty,
+    subtotal,
+  });
 
   const now = new Date().toISOString();
   const orderId = generateOrderId();
@@ -225,6 +260,7 @@ export async function createOrderInDb(
     riskScore,
     riskReasons,
     capiPurchaseSent: false,
+    ...(input.visitorId ? { analyticsVisitorId: input.visitorId } : {}),
     ...(input.utm && Object.keys(input.utm).length > 0 ? { utm: input.utm } : {}),
     history: [
       {
@@ -348,6 +384,7 @@ export async function updateOrderAdmin(params: {
   orderStatus?: OrderStatus;
   verificationStatus?: VerificationStatus;
   internalNotes?: string;
+  failureReason?: OrderFailureReason | null;
 }): Promise<OrderDoc | null> {
   if (!isDatabaseConfigured()) {
     throw new Error('DB_NOT_CONFIGURED');
@@ -377,6 +414,66 @@ export async function updateOrderAdmin(params: {
     historyNotes.push('Internal notes updated');
   }
 
+  const resultingStatus = updates.orderStatus ?? existing.orderStatus;
+  const isFailedDeliveryStatus = resultingStatus === 'CANCELLED' || resultingStatus === 'RETURNED';
+  const resultingFailureReason = params.failureReason ?? existing.failureReason;
+  const unsetFields: Record<string, ''> = {};
+  if (isFailedDeliveryStatus) {
+    if (!resultingFailureReason) {
+      throw new Error('VALIDATION:Cancelled/returned order-এর কারণ নির্বাচন করুন।');
+    }
+    if (params.failureReason && params.failureReason !== existing.failureReason) {
+      const wasConfirmed =
+        ['CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED'].includes(existing.orderStatus) ||
+        existing.history?.some((entry) =>
+          ['CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED'].includes(entry.orderStatus ?? '')
+        );
+      if (
+        CUSTOMER_FAULT_FAILURE_REASONS.includes(params.failureReason) &&
+        !wasConfirmed
+      ) {
+        throw new Error('VALIDATION:কাস্টমার-সাইড delivery failure দিতে হলে order আগে CONFIRMED হতে হবে।');
+      }
+      updates.failureReason = params.failureReason;
+      historyNotes.push(`Failure reason: ${params.failureReason}`);
+    }
+  } else if (existing.failureReason) {
+    unsetFields.failureReason = '';
+    historyNotes.push('Previous failure reason cleared after status changed');
+  }
+
+  if (
+    isFailedDeliveryStatus &&
+    (resultingFailureReason !== existing.failureReason || resultingStatus !== existing.orderStatus)
+  ) {
+    const totalQty = (existing.items || []).reduce((sum, item) => sum + (item.quantity || 0), 0);
+    const isCustomerFault =
+      resultingFailureReason !== undefined &&
+      CUSTOMER_FAULT_FAILURE_REASONS.includes(resultingFailureReason);
+    const risk = await calculateFraudRisk({
+      ordersCol,
+      phone: existing.phone,
+      totalQty,
+      subtotal: existing.subtotal,
+      excludeOrderId: existing.orderId,
+      includeCurrentCustomerFault: isCustomerFault,
+    });
+    updates.riskScore = risk.riskScore;
+    updates.riskReasons = risk.riskReasons;
+    historyNotes.push(`Fraud risk recalculated: ${risk.riskScore}`);
+  } else if (!isFailedDeliveryStatus && existing.failureReason) {
+    const totalQty = (existing.items || []).reduce((sum, item) => sum + (item.quantity || 0), 0);
+    const risk = await calculateFraudRisk({
+      ordersCol,
+      phone: existing.phone,
+      totalQty,
+      subtotal: existing.subtotal,
+      excludeOrderId: existing.orderId,
+    });
+    updates.riskScore = risk.riskScore;
+    updates.riskReasons = risk.riskReasons;
+  }
+
   const historyEntry: OrderHistoryEntry = {
     timestamp: now,
     actor: params.adminEmail,
@@ -391,6 +488,7 @@ export async function updateOrderAdmin(params: {
     {
       $set: updates,
       $push: { history: historyEntry },
+      ...(Object.keys(unsetFields).length ? { $unset: unsetFields } : {}),
     }
   );
 
@@ -402,7 +500,7 @@ export async function updateOrderAdmin(params: {
     createdAt: now,
   });
 
-  // Trigger Meta CAPI Purchase when confirmed, and only once per order.
+  // Trigger Meta CAPI Purchase when an admin confirms the order, only once per order.
   if (params.orderStatus === 'CONFIRMED') {
     await sendConfirmedOrderPurchase(ordersCol, existing);
   }

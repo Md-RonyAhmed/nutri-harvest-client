@@ -6,7 +6,6 @@ import React, {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
@@ -125,8 +124,6 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
     getCartHydrationSnapshot,
     getServerCartHydrationSnapshot
   );
-  const checkoutTrackedRef = useRef(false);
-
   const totals = useMemo(() => calculateCartTotals(items), [items]);
 
   useEffect(() => {
@@ -190,12 +187,8 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
     (source = 'unknown') => {
       setIsDrawerOpen(true);
       trackEvent.ctaClick('open_order_drawer', source);
-      if (totals.totalCount > 0 && !checkoutTrackedRef.current) {
-        trackEvent.beginCheckout(totals.totalCount, totals.subtotal);
-        checkoutTrackedRef.current = true;
-      }
     },
-    [totals.subtotal, totals.totalCount]
+    []
   );
 
   const closeDrawer = useCallback(() => {
@@ -230,7 +223,6 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
             },
           ];
     writeCart(next);
-    checkoutTrackedRef.current = false;
     trackEvent.addToCart(product.id, product.nameEn, variant.label, quantity, variant.price);
   }, []);
 
@@ -268,7 +260,6 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
 
   const clearCart = useCallback(() => {
     writeCart(EMPTY_CART);
-    checkoutTrackedRef.current = false;
   }, []);
 
   const value = useMemo<OrderContextValue>(

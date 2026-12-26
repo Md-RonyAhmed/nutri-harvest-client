@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { formatBdt } from '@/lib/order';
-import { DailyMetricPoint, StatusBreakdownItem } from '@/types/admin';
+import { DailyMetricPoint, StatusBreakdownItem, StorefrontAnalyticsStats } from '@/types/admin';
 import { OrderStatus } from '@/types/order';
 import { useLanguage } from '@/context/language-context';
 
@@ -214,5 +214,92 @@ export function OrderStatusBreakdownChart({
         })}
       </div>
     </div>
+  );
+}
+
+export function StorefrontFunnelChart({ stats }: { stats: StorefrontAnalyticsStats }) {
+  const { t } = useLanguage();
+  const visitors = stats.visitorSessions;
+  const submittedRate = visitors > 0 ? Math.round((stats.submittedCheckouts / visitors) * 100) : 0;
+  const steps = [
+    {
+      label: t('ভিজিটর সেশন', 'Visitor sessions'),
+      value: visitors,
+      color: 'bg-emerald-500',
+      text: 'text-emerald-700 dark:text-emerald-300',
+    },
+    {
+      label: t('কার্টে পণ্য যোগ করেছে', 'Sessions with cart activity'),
+      value: stats.cartSessions,
+      color: 'bg-blue-500',
+      text: 'text-blue-700 dark:text-blue-300',
+    },
+    {
+      label: t('চেকআউট শুরু করেছে', 'Checkout started'),
+      value: stats.checkoutFormStarts,
+      color: 'bg-violet-500',
+      text: 'text-violet-700 dark:text-violet-300',
+    },
+    {
+      label: t('অর্ডার জমা দিয়েছে', 'Order submitted'),
+      value: stats.submittedCheckouts,
+      color: 'bg-amber-500',
+      text: 'text-amber-800 dark:text-amber-300',
+    },
+  ];
+
+  return (
+    <section className="rounded-2xl border border-border bg-card p-5">
+      <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h3 className="text-base font-bold text-foreground">
+            {t('স্টোরফ্রন্ট কনভার্সন ফানেল', 'Storefront Conversion Funnel')}
+          </h3>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {t('গত ৩০ দিনে প্রতিটি ধাপে unique session-এর সংখ্যা', 'Unique sessions at each step over the last 30 days')}
+          </p>
+        </div>
+        <div className="rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-2">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            {t('ভিজিট থেকে অর্ডার', 'Visitor-to-order')}
+          </p>
+          <p className="mt-0.5 text-lg font-bold tabular-nums text-amber-800 dark:text-amber-300">
+            {submittedRate}%
+          </p>
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        {steps.map((step) => {
+          const rate = visitors > 0 ? Math.round((step.value / visitors) * 100) : 0;
+          const width = visitors > 0 ? Math.min(100, (step.value / visitors) * 100) : 0;
+          return (
+            <div key={step.label} className="grid gap-2 sm:grid-cols-[190px_minmax(0,1fr)_90px] sm:items-center">
+              <div className="flex items-center justify-between gap-3 sm:block">
+                <p className="text-sm font-medium text-foreground">{step.label}</p>
+                <p className={`text-xs font-semibold tabular-nums sm:hidden ${step.text}`}>
+                  {step.value.toLocaleString()} · {rate}%
+                </p>
+              </div>
+              <div className="h-3 overflow-hidden rounded-full bg-secondary">
+                <div
+                  className={`h-full rounded-full transition-[width] duration-500 ${step.color}`}
+                  style={{ width: `${width}%` }}
+                />
+              </div>
+              <p className={`hidden text-right text-xs font-semibold tabular-nums sm:block ${step.text}`}>
+                {step.value.toLocaleString()} · {rate}%
+              </p>
+            </div>
+          );
+        })}
+      </div>
+      <p className="mt-4 border-t border-border pt-3 text-[11px] text-muted-foreground">
+        {t(
+          'কার্টের ধাপে unique session দেখানো হয়েছে; উপরের কার্ট action সংখ্যা মোট যোগ করার কাজ।',
+          'The cart step counts unique sessions; the activity card above counts total add-to-cart actions.'
+        )}
+      </p>
+    </section>
   );
 }

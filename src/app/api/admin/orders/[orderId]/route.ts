@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/auth';
 import { emitRealtimeEvent } from '@/lib/realtime';
 import { updateOrderAdmin } from '@/lib/services/orders';
-import { OrderStatus, VerificationStatus } from '@/types/order';
+import { OrderFailureReason, OrderStatus, VerificationStatus } from '@/types/order';
 
 const VALID_ORDER_STATUSES: OrderStatus[] = [
   'PENDING',
@@ -24,6 +24,16 @@ const VALID_VERIFICATION_STATUSES: VerificationStatus[] = [
   'SUSPECTED_FAKE',
 ];
 
+const VALID_FAILURE_REASONS: OrderFailureReason[] = [
+  'CUSTOMER_REFUSED_NO_VALID_REASON',
+  'CUSTOMER_UNREACHABLE_AFTER_CONFIRMATION',
+  'CUSTOMER_CANCELLED_AFTER_CONFIRMATION',
+  'CUSTOMER_DETAILS_INVALID',
+  'COURIER_OR_DELIVERY_ISSUE',
+  'PRODUCT_OR_QUALITY_ISSUE',
+  'OTHER_VALID_REASON',
+];
+
 export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ orderId: string }> }
@@ -41,6 +51,7 @@ export async function PATCH(
 
     const orderStatus = body.orderStatus as OrderStatus | undefined;
     const verificationStatus = body.verificationStatus as VerificationStatus | undefined;
+    const failureReason = body.failureReason as OrderFailureReason | null | undefined;
     const internalNotes = typeof body.internalNotes === 'string' ? body.internalNotes : undefined;
 
     if (orderStatus && !VALID_ORDER_STATUSES.includes(orderStatus)) {
@@ -49,12 +60,16 @@ export async function PATCH(
     if (verificationStatus && !VALID_VERIFICATION_STATUSES.includes(verificationStatus)) {
       return NextResponse.json({ error: 'Invalid verificationStatus' }, { status: 400 });
     }
+    if (failureReason && !VALID_FAILURE_REASONS.includes(failureReason)) {
+      return NextResponse.json({ error: 'Invalid failureReason' }, { status: 400 });
+    }
 
     const updated = await updateOrderAdmin({
       orderId,
       adminEmail: admin.email,
       orderStatus,
       verificationStatus,
+      failureReason,
       internalNotes,
     });
 
@@ -79,7 +94,11 @@ export async function PATCH(
 
     return NextResponse.json({ order: updated });
   } catch (error) {
-    console.error('PATCH /api/admin/orders error:', error instanceof Error ? error.message : 'Unknown');
+    const message = error instanceof Error ? error.message : 'Unknown';
+    if (message.startsWith('VALIDATION:')) {
+      return NextResponse.json({ error: message.replace('VALIDATION:', '') }, { status: 400 });
+    }
+    console.error('PATCH /api/admin/orders error:', message);
     return NextResponse.json({ error: 'অর্ডার আপডেট করতে সমস্যা হয়েছে।' }, { status: 500 });
   }
 }
