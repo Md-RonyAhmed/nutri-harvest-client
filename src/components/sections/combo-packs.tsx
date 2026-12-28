@@ -64,7 +64,7 @@ export function ComboPacksSection({ combos }: { combos: Product[] }) {
         </div>
 
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {combos.map((combo) => {
+          {combos.map((combo, index) => {
             const variant = combo.variants[0];
             const savings =
               variant?.regularPrice && variant?.price
@@ -79,6 +79,7 @@ export function ComboPacksSection({ combos }: { combos: Product[] }) {
               >
                 <Link
                   href={`/products/${combo.slug}`}
+                  prefetch={true}
                   className="relative block aspect-square w-full overflow-hidden border-b border-border bg-muted/20"
                 >
                   <Image
@@ -87,6 +88,8 @@ export function ComboPacksSection({ combos }: { combos: Product[] }) {
                     fill
                     sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 20vw"
                     className="object-contain"
+                    loading={index === 0 ? 'eager' : 'lazy'}
+                    fetchPriority={index === 0 ? 'high' : undefined}
                   />
                   {savings && savings > 0 ? (
                     <Badge className="absolute top-2.5 left-2.5 rounded-full bg-[#14532D] px-2.5 py-0.5 text-[11px] font-bold text-white shadow-xs">
@@ -100,7 +103,7 @@ export function ComboPacksSection({ combos }: { combos: Product[] }) {
                 </Link>
 
                 <CardContent className="flex-1 space-y-2 p-4 pb-3">
-                  <Link href={`/products/${combo.slug}`} className="block hover:underline">
+                  <Link href={`/products/${combo.slug}`} prefetch={true} className="block hover:underline">
                     <h3 className="line-clamp-2 text-base font-bold leading-snug text-foreground">
                       {language === 'bn' ? combo.nameBn : combo.nameEn}
                     </h3>

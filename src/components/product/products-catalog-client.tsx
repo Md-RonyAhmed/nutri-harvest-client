@@ -18,7 +18,7 @@ import { getCategoryLabel } from '@/data/category-labels';
 
 type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'newest';
 
-function CatalogProductCard({ product }: { product: Product }) {
+function CatalogProductCard({ product, preload = false }: { product: Product; preload?: boolean }) {
   const { language, t } = useLanguage();
   const { addItem, buyNow } = useOrder();
   const router = useRouter();
@@ -48,6 +48,7 @@ function CatalogProductCard({ product }: { product: Product }) {
     <Card className="group flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-border bg-card pt-0 shadow-xs transition-all hover:border-[#65A30D]/50 hover:shadow-md">
       <Link
         href={`/products/${product.slug}`}
+        prefetch={true}
         className="relative block aspect-square w-full overflow-hidden border-b border-border bg-muted/20"
       >
         <Image
@@ -56,6 +57,8 @@ function CatalogProductCard({ product }: { product: Product }) {
           fill
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
           className="object-contain"
+          loading={preload ? 'eager' : 'lazy'}
+          fetchPriority={preload ? 'high' : undefined}
         />
         {product.isCombo && (
           <Badge className="absolute top-2.5 left-2.5 rounded-full bg-[#14532D] px-2.5 py-0.5 text-[11px] font-bold text-white shadow-xs">
@@ -70,7 +73,7 @@ function CatalogProductCard({ product }: { product: Product }) {
       </Link>
 
       <CardContent className="flex-1 space-y-2.5 p-4 pb-3">
-        <Link href={`/products/${product.slug}`} className="block hover:underline">
+        <Link href={`/products/${product.slug}`} prefetch={true} className="block hover:underline">
           <h2 className="line-clamp-2 text-base font-bold leading-snug text-foreground">
             {language === 'bn' ? product.nameBn : product.nameEn}
           </h2>
@@ -329,8 +332,8 @@ export function ProductsCatalogClient({
         </div>
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {filtered.map((product) => (
-            <CatalogProductCard key={product.id} product={product} />
+          {filtered.map((product, index) => (
+            <CatalogProductCard key={product.id} product={product} preload={index === 0} />
           ))}
         </div>
       )}

@@ -1,19 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { usePathname } from 'next/navigation';
 import { ArrowUp } from 'lucide-react';
 import { useLanguage } from '@/context/language-context';
 
 export function ScrollManager() {
   const { t } = useLanguage();
-  const pathname = usePathname();
   const [showButton, setShowButton] = useState(false);
-
-  // Automatically scroll to the top of the page on route navigation
-  useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
-  }, [pathname]);
 
   // Show floating scroll-to-top button when scrolled down
   useEffect(() => {

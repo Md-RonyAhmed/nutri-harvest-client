@@ -40,6 +40,7 @@ function ProductCard({ product }: { product: Product }) {
     <Card className="group flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-border bg-card pt-0 shadow-xs transition-all hover:border-[#65A30D]/50 hover:shadow-md">
       <Link
         href={`/products/${product.slug}`}
+        prefetch={true}
         className="relative block aspect-square w-full overflow-hidden border-b border-border bg-muted/20"
       >
         <Image
@@ -52,7 +53,7 @@ function ProductCard({ product }: { product: Product }) {
       </Link>
 
       <CardContent className="flex-1 space-y-2.5 p-4 pb-3">
-        <Link href={`/products/${product.slug}`} className="block hover:underline">
+        <Link href={`/products/${product.slug}`} prefetch={true} className="block hover:underline">
           <h3 className="line-clamp-2 text-base font-bold leading-snug text-foreground">
             {language === 'bn' ? product.nameBn : product.nameEn}
           </h3>

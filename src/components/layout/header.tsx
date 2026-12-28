@@ -30,6 +30,7 @@ export function Header() {
       <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-2 px-3 max-[380px]:gap-1 max-[380px]:px-2 sm:px-6 lg:px-8">
         <Link
           href="/"
+          prefetch={true}
           className="flex min-w-0 items-center gap-2 max-[380px]:gap-1.5 focus-visible:outline-2 focus-visible:outline-[#14532D]"
         >
           <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full border border-[#65A30D]/30 bg-[#FAF8EF] max-[380px]:h-8 max-[380px]:w-8 sm:h-11 sm:w-11">
@@ -57,6 +58,7 @@ export function Header() {
             <Link
               key={link.href}
               href={link.href}
+              prefetch={true}
               className="text-sm font-medium text-foreground transition-colors hover:text-[#14532D] dark:hover:text-[#4ADE80] xl:text-base"
             >
               {link.label}
@@ -102,6 +104,7 @@ export function Header() {
               <li key={link.href}>
                 <Link
                   href={link.href}
+                  prefetch={true}
                   onClick={() => setMobileMenuOpen(false)}
                   className="block break-words rounded-lg px-3 py-2 text-base font-medium text-foreground hover:bg-secondary"
                 >

@@ -1,4 +1,5 @@
 import { PRODUCT_CATEGORIES, PRODUCTS } from '@/data/products';
+import { cacheLife, cacheTag } from 'next/cache';
 import { getDb, isDatabaseConfigured } from '@/lib/db';
 import { CategoryDoc, Product } from '@/types/product';
 
@@ -51,6 +52,9 @@ export async function seedCatalogIfEmpty(): Promise<void> {
 }
 
 export async function getActiveProducts(): Promise<Product[]> {
+  'use cache';
+  cacheLife({ stale: 60, revalidate: 300, expire: 3600 });
+  cacheTag('catalog-products');
   if (!isDatabaseConfigured()) {
     return PRODUCTS.map((p, idx) => ({
       ...p,
@@ -87,6 +91,9 @@ export async function getAllProductsAdmin(): Promise<Product[]> {
 }
 
 export async function getProductBySlugFromDb(slug: string): Promise<Product | null> {
+  'use cache';
+  cacheLife({ stale: 60, revalidate: 300, expire: 3600 });
+  cacheTag('catalog-products', `catalog-product-${slug}`);
   if (!isDatabaseConfigured()) {
     return PRODUCTS.find((p) => p.slug === slug) ?? null;
   }
@@ -98,6 +105,9 @@ export async function getProductBySlugFromDb(slug: string): Promise<Product | nu
 }
 
 export async function getActiveCategories(): Promise<CategoryDoc[]> {
+  'use cache';
+  cacheLife({ stale: 60, revalidate: 300, expire: 3600 });
+  cacheTag('catalog-categories');
   if (!isDatabaseConfigured()) {
     return INITIAL_CATEGORIES;
   }

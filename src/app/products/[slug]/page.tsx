@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
+import { cacheLife, cacheTag } from 'next/cache';
 import { notFound } from 'next/navigation';
-import { connection } from 'next/server';
 import { Footer } from '@/components/layout/footer';
 import { Header } from '@/components/layout/header';
 import { OrderDrawer } from '@/components/order/order-drawer';
@@ -43,15 +43,17 @@ export async function generateMetadata({
   };
 }
 
-async function ProductDetailLoader({ slug }: { slug: string }) {
-  await connection();
+async function CachedProductDetailContent({ slug }: { slug: string }) {
+  'use cache';
+  cacheLife({ stale: 300, revalidate: 300, expire: 3600 });
+  cacheTag('catalog-products', `catalog-product-${slug}`);
   const [product, allProducts] = await Promise.all([
     getProductBySlugFromDb(slug),
     getActiveProducts(),
   ]);
 
   if (!product) {
-    notFound();
+    return null;
   }
 
   const relatedProducts = allProducts.filter((p) => p.id !== product.id).slice(0, 3);
@@ -113,19 +115,28 @@ async function ProductDetailLoader({ slug }: { slug: string }) {
   );
 }
 
-export default async function ProductDetailPage({
+async function ProductDetailLoader({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+  const content = await CachedProductDetailContent({ slug });
+  if (!content) notFound();
+  return content;
+}
 
+export default function ProductDetailPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
   return (
     <>
       <Header />
       <main id="main-content" tabIndex={-1} className="scroll-mt-20 flex-1 bg-background">
         <Suspense fallback={<ProductDetailSkeleton />}>
-          <ProductDetailLoader slug={slug} />
+          <ProductDetailLoader params={params} />
         </Suspense>
       </main>
       <Footer />

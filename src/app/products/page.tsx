@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import { connection } from 'next/server';
+import { cacheLife, cacheTag } from 'next/cache';
 import { Footer } from '@/components/layout/footer';
 import { Header } from '@/components/layout/header';
 import { MobileStickyBar } from '@/components/layout/mobile-sticky-bar';
@@ -20,7 +20,9 @@ export const metadata: Metadata = {
 };
 
 async function ProductsListLoader() {
-  await connection();
+  'use cache';
+  cacheLife({ stale: 300, revalidate: 300, expire: 3600 });
+  cacheTag('catalog-products', 'catalog-categories');
   const [products, categories] = await Promise.all([
     getActiveProducts(),
     getActiveCategories(),

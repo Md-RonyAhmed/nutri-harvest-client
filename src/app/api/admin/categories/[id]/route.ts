@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidateTag } from 'next/cache';
 import { requireAdmin } from '@/lib/auth';
 import { getDb, isDatabaseConfigured } from '@/lib/db';
 import { emitRealtimeEvent } from '@/lib/realtime';
@@ -25,6 +26,7 @@ export async function DELETE(
     if (res.deletedCount === 0) {
       return NextResponse.json({ error: 'ক্যাটাগরি পাওয়া যায়নি।' }, { status: 404 });
     }
+    revalidateTag('catalog-categories', { expire: 0 });
     await emitRealtimeEvent('category:updated', { id });
     return NextResponse.json({ ok: true });
   } catch (error) {

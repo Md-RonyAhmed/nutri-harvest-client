@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { connection } from 'next/server';
+import { cacheLife, cacheTag } from 'next/cache';
 import { Footer } from '@/components/layout/footer';
 import { Header } from '@/components/layout/header';
 import { MobileStickyBar } from '@/components/layout/mobile-sticky-bar';
@@ -18,7 +18,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { getActiveCategories, getActiveProducts } from '@/lib/services/products';
 
 async function HomeCatalogContent() {
-  await connection();
+  'use cache';
+  cacheLife({ stale: 300, revalidate: 300, expire: 3600 });
+  cacheTag('catalog-products', 'catalog-categories');
   const [products, categories] = await Promise.all([
     getActiveProducts(),
     getActiveCategories(),

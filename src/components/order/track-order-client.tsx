@@ -116,11 +116,15 @@ export function TrackOrderClient() {
   const [error, setError] = useState<string | null>(null);
   const [order, setOrder] = useState<TrackedOrder | null>(null);
   const validatedPhoneRef = useRef('');
+  const realtimeTokenRef = useRef<{ token: string; expiresAt: number } | null>(null);
 
   useEffect(() => {
     if (!order?.orderId) return;
     return connectRealtime({
       getToken: async () => {
+        const cachedToken = realtimeTokenRef.current;
+        if (cachedToken && cachedToken.expiresAt > Date.now()) return cachedToken.token;
+
         const response = await fetch('/api/orders/track', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -135,6 +139,10 @@ export function TrackOrderClient() {
           socketToken: string | null;
         };
         if (!data.socketToken) throw new Error('Realtime access token was not returned.');
+        realtimeTokenRef.current = {
+          token: data.socketToken,
+          expiresAt: Date.now() + 4 * 60 * 1000,
+        };
         setOrder(data.order);
         return data.socketToken;
       },
@@ -156,6 +164,7 @@ export function TrackOrderClient() {
     setError(null);
     setOrder(null);
     validatedPhoneRef.current = '';
+    realtimeTokenRef.current = null;
 
     if (!orderId.trim() || !phone.trim()) {
       setError(t('অনুগ্রহ করে অর্ডার আইডি এবং মোবাইল নম্বর দুটিই দিন।', 'Enter both your order ID and mobile number.'));
@@ -169,7 +178,7 @@ export function TrackOrderClient() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ orderId: orderId.trim(), phone: phone.trim() }),
       });
-      const data = await res.json();
+      const data: { order?: TrackedOrder; socketToken?: string | null; error?: string } = await res.json();
       if (!res.ok) {
         setError(
           language === 'en' && typeof data.error === 'string' && /[\u0980-\u09FF]/.test(data.error)
@@ -178,7 +187,13 @@ export function TrackOrderClient() {
         );
       } else {
         validatedPhoneRef.current = phone.trim();
-        setOrder(data.order);
+        if (data.order) setOrder(data.order);
+        if (data.socketToken) {
+          realtimeTokenRef.current = {
+            token: data.socketToken,
+            expiresAt: Date.now() + 4 * 60 * 1000,
+          };
+        }
       }
     } catch {
       setError(t('নেটওয়ার্ক সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।', 'A network error occurred. Please try again.'));

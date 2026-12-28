@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidateTag } from 'next/cache';
 import { requireAdmin } from '@/lib/auth';
 import { getDb, isDatabaseConfigured } from '@/lib/db';
 import { emitRealtimeEvent } from '@/lib/realtime';
@@ -84,6 +85,7 @@ export async function PATCH(
     }
 
     await productsCol.updateOne({ id }, { $set: updates });
+    revalidateTag('catalog-products', { expire: 0 });
     await db.collection('auditLogs').insertOne({
       type: 'PRODUCT_UPDATE',
       productId: id,
@@ -127,6 +129,7 @@ export async function DELETE(
     if (res.deletedCount === 0) {
       return NextResponse.json({ error: 'পণ্য পাওয়া যায়নি।' }, { status: 404 });
     }
+    revalidateTag('catalog-products', { expire: 0 });
     await db.collection('auditLogs').insertOne({
       type: 'PRODUCT_DELETE',
       productId: id,

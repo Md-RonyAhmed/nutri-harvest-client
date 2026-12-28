@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidateTag } from 'next/cache';
 import { requireAdmin } from '@/lib/auth';
 import { getDb, isDatabaseConfigured } from '@/lib/db';
 import { emitRealtimeEvent } from '@/lib/realtime';
@@ -117,6 +118,7 @@ export async function POST(request: NextRequest) {
     }
 
     await db.collection<Product>('products').insertOne(newProduct);
+    revalidateTag('catalog-products', { expire: 0 });
     await db.collection('auditLogs').insertOne({
       type: 'PRODUCT_CREATE',
       productId: newProduct.id,

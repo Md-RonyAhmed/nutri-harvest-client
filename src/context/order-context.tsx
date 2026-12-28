@@ -6,6 +6,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
@@ -125,13 +126,15 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
     getServerCartHydrationSnapshot
   );
   const totals = useMemo(() => calculateCartTotals(items), [items]);
+  const hasRefreshedCartPrices = useRef(false);
 
   useEffect(() => {
-    let cancelled = false;
+    if (!isHydrated || items.length === 0 || hasRefreshedCartPrices.current) return;
+    hasRefreshedCartPrices.current = true;
 
     async function refreshCartPrices() {
       try {
-        const response = await fetch('/api/products', { cache: 'no-store' });
+        const response = await fetch('/api/products');
         const data: { products?: Product[]; error?: string } = await response.json();
         if (!response.ok) {
           throw new Error(data.error || 'Could not refresh cart prices.');
@@ -139,8 +142,6 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
         if (!data.products) {
           throw new Error('Product catalog response did not contain products.');
         }
-        if (cancelled) return;
-
         const productsById = new Map(data.products.map((product) => [product.id, product]));
         const currentItems = readCartSnapshot();
         const updatedItems = currentItems.map((item) => {
@@ -178,10 +179,7 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
     }
 
     void refreshCartPrices();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  }, [isHydrated, items.length]);
 
   const openDrawer = useCallback(
     (source = 'unknown') => {

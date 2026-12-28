@@ -183,6 +183,9 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
   const [isOrdersLoading, setIsOrdersLoading] = useState(true);
   const [isProductsLoading, setIsProductsLoading] = useState(true);
   const [isCategoriesLoading, setIsCategoriesLoading] = useState(true);
+  const [hasLoadedOrders, setHasLoadedOrders] = useState(false);
+  const [hasLoadedProducts, setHasLoadedProducts] = useState(false);
+  const [hasLoadedCategories, setHasLoadedCategories] = useState(false);
 
   // Overview & Analytics
   const [stats, setStats] = useState<DashboardStats | null>(null);
@@ -293,7 +296,10 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
         return;
       }
       const data = await res.json();
-      if (res.ok) setOrders(data.orders || []);
+      if (res.ok) {
+        setOrders(data.orders || []);
+        setHasLoadedOrders(true);
+      }
       else setError(data.error || t('অর্ডার তালিকা লোড করতে সমস্যা হয়েছে।', 'Failed to load orders.'));
     } catch {
       setError(t('অর্ডার তালিকা লোড করতে সমস্যা হয়েছে।', 'Failed to load orders.'));
@@ -313,6 +319,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
       if (res.ok) {
         const data = await res.json();
         setProducts(data.products || []);
+        setHasLoadedProducts(true);
       } else {
         setError(await getResponseError(res, t('পণ্য তালিকা লোড করতে সমস্যা হয়েছে।', 'Failed to load products.')));
       }
@@ -334,6 +341,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
       if (res.ok) {
         const data = await res.json();
         setCategories(data.categories || []);
+        setHasLoadedCategories(true);
       } else {
         setError(await getResponseError(res, t('ক্যাটাগরি লোড করতে সমস্যা হয়েছে।', 'Failed to load categories.')));
       }
@@ -1357,7 +1365,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
 
         {/* TAB 2: ORDERS */}
         {tab === 'orders' && (
-          isOrdersLoading ? (
+          isOrdersLoading && !hasLoadedOrders ? (
             <AdminOrdersSkeleton />
           ) : (
           <div className="space-y-4">
@@ -1646,7 +1654,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
 
         {/* TAB 4: INVENTORY & PRODUCTS */}
         {tab === 'products' && (
-          isProductsLoading ? (
+          isProductsLoading && !hasLoadedProducts ? (
             <AdminProductsSkeleton />
           ) : (
           <div className="space-y-4">
@@ -1802,7 +1810,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
 
         {/* TAB 5: CATEGORIES */}
         {tab === 'categories' && (
-          isCategoriesLoading ? (
+          isCategoriesLoading && !hasLoadedCategories ? (
             <AdminCategoriesSkeleton />
           ) : (
           <div className="max-w-2xl space-y-6">

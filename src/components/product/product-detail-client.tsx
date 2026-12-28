@@ -528,6 +528,7 @@ export function ProductDetailClient({
               <Link
                 key={rel.id}
                 href={`/products/${rel.slug}`}
+                prefetch={true}
                 className="flex min-w-0 items-center gap-3 rounded-2xl border border-border bg-card p-3 transition-shadow hover:shadow-md sm:gap-4 sm:p-4"
               >
                 <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-border bg-background p-1 sm:h-20 sm:w-20">

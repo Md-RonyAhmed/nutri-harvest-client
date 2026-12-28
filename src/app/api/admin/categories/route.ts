@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidateTag } from 'next/cache';
 import { requireAdmin } from '@/lib/auth';
 import { getDb, isDatabaseConfigured } from '@/lib/db';
 import { emitRealtimeEvent } from '@/lib/realtime';
@@ -63,6 +64,7 @@ export async function POST(request: NextRequest) {
     };
 
     await db.collection<CategoryDoc>('categories').insertOne(doc);
+    revalidateTag('catalog-categories', { expire: 0 });
     await emitRealtimeEvent('category:updated', { slug: doc.slug });
     return NextResponse.json({ category: doc }, { status: 201 });
   } catch (error) {
