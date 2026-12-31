@@ -23,8 +23,8 @@ import { getMediaUrl } from '@/lib/media';
 
 const AVAILABLE_PRODUCTS_SUMMARY = [
   {
-    bn: 'সুপার হেলদি নিউট্রিশন কম্বো ও Quaker Oats কম্বো (গোল্ডেন চামচ ফ্রি!)',
-    en: 'Super Healthy Nutrition and Quaker Oats Combos (Free Golden Spoon!)',
+    bn: 'সুপার হেলদি নিউট্রিশন কম্বো ও Foodcare Oats কম্বো (গোল্ডেন চামচ ফ্রি!)',
+    en: 'Super Healthy Nutrition and Foodcare Oats Combos (Free Golden Spoon!)',
   },
   {
     bn: 'প্রিমিয়াম হানি নাটস ও মিনি হানি নাটস (১১টি উপাদান)',
@@ -62,15 +62,15 @@ const CAROUSEL_SLIDES: CarouselSlide[] = [
   {
     type: 'summary',
   },
-  {
-    type: 'image',
-    src: '/images/products/quaker-combo-final.jpeg',
-    alt: 'সুপার হেলদি নিউট্রিশন কম্বো-২ (Quaker Oats 1kg + Mixed Nuts + Chia Seeds)',
-    altEn: 'Super Healthy Nutrition Combo 2 (Quaker Oats 1 kg + Mixed Nuts + Chia Seeds)',
-    caption: 'সুপার হেলদি নিউট্রিশন কম্বো-২ — ৳1,099 (গোল্ডেন চামচ ফ্রি)',
-    captionEn: 'Super Healthy Nutrition Combo 2 — ৳1,099 (Free Golden Spoon)',
-    href: '/products/super-healthy-nutrition-combo-pack',
-  },
+  // {
+  //   type: 'image',
+  //   src: '/images/products/quaker-combo-final.jpeg',
+  //   alt: 'সুপার হেলদি নিউট্রিশন কম্বো-২ (Quaker Oats 1kg + Mixed Nuts + Chia Seeds)',
+  //   altEn: 'Super Healthy Nutrition Combo 2 (Quaker Oats 1 kg + Mixed Nuts + Chia Seeds)',
+  //   caption: 'সুপার হেলদি নিউট্রিশন কম্বো-২ — ৳1,099 (গোল্ডেন চামচ ফ্রি)',
+  //   captionEn: 'Super Healthy Nutrition Combo 2 — ৳1,099 (Free Golden Spoon)',
+  //   href: '/products/super-healthy-nutrition-combo-pack',
+  // },
   {
     type: 'image',
     src: '/images/products/foodcare-combo-final.jpeg',
@@ -89,15 +89,15 @@ const CAROUSEL_SLIDES: CarouselSlide[] = [
     captionEn: 'Energy & Honey Combo — ৳999 (Litchi Flower Honey + Mixed Nuts)',
     href: '/products/energy-and-honey-combo-pack',
   },
-  {
-    type: 'image',
-    src: '/images/products/2kg-quaker-combo-final.jpeg',
-    alt: 'Quaker Oats 2 kg কম্বো অফার',
-    altEn: 'Quaker Oats 2 kg Combo Offer',
-    caption: 'Quaker Oats 2 kg কম্বো — ৳1,100 (গোল্ডেন চামচ ফ্রি)',
-    captionEn: 'Quaker Oats 2 kg Combo — ৳1,100 (Free Golden Spoon)',
-    href: '/products/quaker-oats-2kg-combo-offer',
-  },
+  // {
+  //   type: 'image',
+  //   src: '/images/products/2kg-quaker-combo-final.jpeg',
+  //   alt: 'Quaker Oats 2 kg কম্বো অফার',
+  //   altEn: 'Quaker Oats 2 kg Combo Offer',
+  //   caption: 'Quaker Oats 2 kg কম্বো — ৳1,100 (গোল্ডেন চামচ ফ্রি)',
+  //   captionEn: 'Quaker Oats 2 kg Combo — ৳1,100 (Free Golden Spoon)',
+  //   href: '/products/quaker-oats-2kg-combo-offer',
+  // },
   {
     type: 'image',
     src: '/images/products/honey-nuts.jpeg',
@@ -107,15 +107,15 @@ const CAROUSEL_SLIDES: CarouselSlide[] = [
     captionEn: 'Premium Honey Nuts — ½ kg ৳599 | 1 kg ৳1,099',
     href: '/products/premium-honey-nuts',
   },
-  {
-    type: 'image',
-    src: '/images/products/chia-seeds.jpeg',
-    alt: 'প্যারাগুয়ের প্রিমিয়াম চিয়া সিডস',
-    altEn: 'Premium Paraguay Chia Seeds',
-    caption: 'প্যারাগুয়ের চিয়া সিডস — ১টি গোল্ডেন চামচ ফ্রি',
-    captionEn: 'Paraguay Chia Seeds — Free Golden Spoon',
-    href: '/products/paraguay-premium-chia-seeds',
-  },
+  // {
+  //   type: 'image',
+  //   src: '/images/products/chia-seeds.jpeg',
+  //   alt: 'প্যারাগুয়ের প্রিমিয়াম চিয়া সিডস',
+  //   altEn: 'Premium Paraguay Chia Seeds',
+  //   caption: 'প্যারাগুয়ের চিয়া সিডস — ১টি গোল্ডেন চামচ ফ্রি',
+  //   captionEn: 'Paraguay Chia Seeds — Free Golden Spoon',
+  //   href: '/products/paraguay-premium-chia-seeds',
+  // },
 ];
 
 export function HeroSection() {
