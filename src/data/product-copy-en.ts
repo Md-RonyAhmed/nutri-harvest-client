@@ -57,11 +57,11 @@ const PRODUCT_COPY_EN: Record<string, EnglishProductCopy> = {
     freeDeliveryNote: 'Free nationwide delivery with a complimentary golden spoon',
   },
   'mixed-nuts': {
-    shortDesc: 'A balanced blend of almonds, cashews, walnuts and natural seeds for everyday enjoyment.',
-    longDesc: 'A carefully selected mix of premium nuts, raisins and nutritious seeds. Free nationwide delivery is available on orders of 1 kg or more for a limited time; terms apply.',
-    highlights: ['Premium-grade nuts and seeds', 'Free delivery on 1 kg orders', 'Airtight jar'],
+    shortDesc: 'A premium mix of 13 selected ingredients, blended using our own recipe.',
+    longDesc: 'Our Premium Mix contains 13 selected ingredients: dates, sunflower seeds, pumpkin seeds, white sesame, Thai peanuts, prunes, dried figs, peanuts, golden raisins, black raisins, cashews, almonds and walnuts. Each ingredient is selected separately, blended using our own recipe and hygienically packed in a transparent jar. Free nationwide delivery is available on both the 500 g and 1 kg packs.',
+    highlights: ['13 selected premium ingredients', 'Individually selected and blended using our own recipe', 'Hygienically packed in a transparent jar'],
     badge: 'Popular',
-    freeDeliveryNote: 'Free nationwide delivery on orders of 1 kg or more; terms apply',
+    freeDeliveryNote: 'Free nationwide delivery on both 500 g and 1 kg packs',
   },
   'chia-seeds': {
     shortDesc: 'Premium chia seeds from Paraguay, rich in omega-3, fibre and protein, with a complimentary golden spoon.',
