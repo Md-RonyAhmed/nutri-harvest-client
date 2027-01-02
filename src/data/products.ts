@@ -149,7 +149,6 @@ export const PRODUCTS: Product[] = [
       'হাই ফাইবার ও কোনো চিনি নেই',
       'সারা দেশে ফ্রি ডেলিভারি',
     ],
-    badgeBn: 'স্পেশাল অফার',
     image: '/images/products/foodcare-oats-combo.jpeg',
     secondaryImage: '/images/products/foodcare-combo-ang2.jpeg',
     freeDeliveryNoteBn: 'সারা দেশে ফ্রি ডেলিভারি',
@@ -157,7 +156,7 @@ export const PRODUCTS: Product[] = [
     isFeatured: true,
     comboItemsBn: ['FoodCare Rolled Oats (500g × 2 জার = 1 kg)'],
     variants: [
-      { id: 'combo-foodcare-1kg-std', label: '1 kg Combo (2x 500g)', price: 700, regularPrice: 760 },
+      { id: 'combo-foodcare-1kg-std', label: '1 kg Combo (2x 500g)', price: 760 },
     ],
   },
 

@@ -46,7 +46,6 @@ const PRODUCT_COPY_EN: Record<string, EnglishProductCopy> = {
     shortDesc: 'Two 500 g jars of 100% Australian rolled oats (1 kg total), high in fibre with no added sugar, plus free delivery.',
     longDesc: 'A 1 kg bundle of FoodCare High Fiber Rolled Oats, made from 100% Australian grain. With no added sugar, it is a convenient choice for a wholesome breakfast. Free delivery across Bangladesh.',
     highlights: ['100% Australian rolled oats', 'High in fibre with no added sugar', 'Free nationwide delivery'],
-    badge: 'Special Offer',
     freeDeliveryNote: 'Free delivery across Bangladesh',
     comboItems: ['FoodCare Rolled Oats (2 × 500 g jars = 1 kg)'],
   },
